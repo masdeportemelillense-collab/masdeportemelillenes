@@ -1,13 +1,17 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { AdminBadgeEditor } from "@/components/admin-badge";
-import { Crest, OpponentMark } from "@/components/crest";
+import { Crest, OpponentMark, TeamBadge } from "@/components/crest";
 import { Group9Board } from "@/components/group9-board";
 import { MatchComments } from "@/components/match-comments";
 import { competitionLine, formatKickoff } from "@/components/match-card";
 import { SportMark } from "@/components/sport-mark";
 import { Badge } from "@/components/ui/badge";
+import { badgeFor } from "@/data/badges";
+import { futbolmeBadge } from "@/data/futbolme-badges";
 import { leagueById } from "@/data/leagues";
 import { matchById } from "@/data/matches";
+import { officialBadge } from "@/data/official-badges";
+import { solofutsalBadge } from "@/data/solofutsal-badges";
 import { getTeam } from "@/data/teams";
 import { useFeed } from "@/lib/api/feed";
 import { resolveMatch, useNow } from "@/lib/live";
@@ -126,6 +130,16 @@ function MatchPage() {
 
       {league && <p className="text-xs text-subtle">{league.name}</p>}
     </div>
+  );
+}
+
+function resolveBadgeSrc(id?: string, name?: string, badgeUrl?: string): string | undefined {
+  return (
+    badgeUrl ||
+    officialBadge(id, name) ||
+    solofutsalBadge(id, name) ||
+    futbolmeBadge(id, name) ||
+    badgeFor(id, name)
   );
 }
 
@@ -250,16 +264,33 @@ function ElegantTeam({
   team?: ReturnType<typeof getTeam>;
   badgeUrl?: string;
 }) {
-  const crest = team ? (
-    <Crest team={{ ...team, badgeUrl }} size={72} className="!rounded-full !bg-transparent !p-0" />
+  const src = resolveBadgeSrc(id ?? team?.id, name, badgeUrl ?? team?.badgeUrl);
+
+  const crest = src ? (
+    <img
+      src={src}
+      alt=""
+      className="h-[90%] w-[90%] object-contain bg-transparent"
+      style={{ background: "transparent" }}
+    />
+  ) : team ? (
+    <TeamBadge
+      id={team.id}
+      name={team.name}
+      short={team.short}
+      primary={team.primary}
+      secondary={team.secondary}
+      size={64}
+      className="!rounded-full !bg-transparent !p-0"
+    />
   ) : (
-    <OpponentMark short={short} name={name} size={72} badgeUrl={badgeUrl} />
+    <TeamBadge name={name} short={short} size={64} className="!rounded-full !bg-transparent !p-0" />
   );
 
   const inner = (
     <div className="flex flex-col items-center">
-      <div className="flex size-[88px] items-center justify-center rounded-full border-[1.5px] border-[#c9a84c]/70 bg-white/80 shadow-[inset_0_0_0_4px_rgba(255,255,255,0.9)] sm:size-[100px]">
-        <div className="flex size-[72px] items-center justify-center overflow-hidden rounded-full bg-white sm:size-[80px]">
+      <div className="flex size-[88px] items-center justify-center rounded-full border-[1.5px] border-[#c9a84c]/70 bg-transparent sm:size-[100px]">
+        <div className="flex size-[76px] items-center justify-center overflow-hidden rounded-full bg-transparent sm:size-[86px]">
           {crest}
         </div>
       </div>
