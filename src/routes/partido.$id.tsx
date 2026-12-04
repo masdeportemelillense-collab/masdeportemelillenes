@@ -86,17 +86,23 @@ function MatchPage() {
                   {match.awayScore}
                 </p>
               )}
-              {match.setScores?.length || match.pointHome != null ? (
-                <p className="mt-3 text-sm text-muted">
-                  {(match.setScores ?? []).map((s, i) => (
-                    <span key={i} className="mx-1 tabular-nums">{s.home}-{s.away}</span>
-                  ))}
-                  {match.status === "live" ? <span className="mx-1 font-medium text-live">{match.pointHome ?? 0}-{match.pointAway ?? 0}</span> : null}
-                </p>
-              ) : null}
             </div>
             <TeamBlock id={match.awayId} name={match.awayName} short={match.awayShort} team={away} badgeUrl={match.awayBadge} />
           </div>
+          {(match.setScores?.length || match.pointHome != null) && (
+            <p className="mt-3 text-center text-sm text-muted">
+              {(match.setScores ?? []).map((s, i) => (
+                <span key={i} className="mx-1 tabular-nums">
+                  {s.home}-{s.away}
+                </span>
+              ))}
+              {match.status === "live" ? (
+                <span className="mx-1 font-medium text-live">
+                  {match.pointHome ?? 0}-{match.pointAway ?? 0}
+                </span>
+              ) : null}
+            </p>
+          )}
           <p className="mt-6 text-xs text-subtle">{match.venue}</p>
           {match.source === "api" && (
             <p className="mt-2 text-[11px] uppercase tracking-wider text-accent">Actualización automática · TheSportsDB</p>
@@ -187,6 +193,7 @@ function ElegantScoreboard({
           ) : null}
         </div>
 
+        {/* Row: badges + main score only (sets go below so they never push the layout) */}
         <div className="flex items-center justify-between gap-2 sm:gap-4">
           <ElegantTeam
             id={match.homeId}
@@ -196,21 +203,12 @@ function ElegantScoreboard({
             badgeUrl={match.homeBadge}
           />
 
-          <div className="shrink-0 px-1 text-center">
+          <div className="flex min-w-0 shrink-0 flex-col items-center px-1">
             <p className="font-display text-5xl font-bold leading-none tabular-nums text-[#1a1a1a] sm:text-6xl">
               {match.homeScore}
               <span className="mx-1 text-3xl font-light text-[#c9a84c]">–</span>
               {match.awayScore}
             </p>
-            {match.setScores?.length ? (
-              <p className="mt-2 text-xs tabular-nums text-[#8a8478]">
-                {match.setScores.map((s, i) => (
-                  <span key={i} className="mx-1">
-                    {s.home}-{s.away}
-                  </span>
-                ))}
-              </p>
-            ) : null}
             <div className="mt-4 flex items-center justify-center gap-2 text-[#c9a84c]">
               <span className="h-px w-6 bg-[#c9a84c]/50" />
               <span className="size-1.5 rotate-45 bg-[#c9a84c]" />
@@ -227,6 +225,7 @@ function ElegantScoreboard({
           />
         </div>
 
+        {/* Team names */}
         <div className="mt-5 grid grid-cols-2 gap-4 text-center">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-[#1a1a1a] sm:text-xs">
             {match.homeName}
@@ -235,6 +234,20 @@ function ElegantScoreboard({
             {match.awayName}
           </p>
         </div>
+
+        {/* Set scores on their own full-width line */}
+        {match.setScores?.length ? (
+          <p className="mt-4 text-center text-[11px] leading-relaxed tracking-wide text-[#8a8478] sm:text-xs">
+            {match.setScores.map((s, i) => (
+              <span key={i}>
+                {i > 0 ? <span className="mx-1.5 text-[#c9a84c]/60">·</span> : null}
+                <span className="tabular-nums">
+                  {s.home}-{s.away}
+                </span>
+              </span>
+            ))}
+          </p>
+        ) : null}
 
         <div className="mt-8 flex flex-col items-center gap-1">
           <div className="flex items-center gap-3 text-[#c9a84c]">
