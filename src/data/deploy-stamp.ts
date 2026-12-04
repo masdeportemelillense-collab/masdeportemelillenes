@@ -1,1 +1,1 @@
-export const DEPLOY_STAMP = "2026-11-17T09-copa-alicante-force";
+export const DEPLOY_STAMP = "2026-12-05T00-elegant-scoreboard-melb-j9";
