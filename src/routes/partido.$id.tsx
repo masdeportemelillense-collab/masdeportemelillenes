@@ -39,7 +39,7 @@ function MatchPage() {
   const home = match.homeId ? getTeam(match.homeId) : undefined;
   const away = match.awayId ? getTeam(match.awayId) : undefined;
 
-  const useElegant = match.id === "melb-j9";
+  const useElegant = match.status === "finished";
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -61,11 +61,6 @@ function MatchPage() {
           )}
           {match.status === "suspended" && (
             <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-loss">Suspendido</p>
-          )}
-          {match.status === "finished" && (
-            <p className="mb-4 text-xs font-medium uppercase tracking-wider text-muted">
-              {match.source === "api" ? "Final oficial" : "Finalizado"}
-            </p>
           )}
           {match.status === "scheduled" && (
             <p className="mb-4 text-xs font-medium uppercase tracking-wider text-muted">
@@ -151,7 +146,6 @@ function ElegantScoreboard({
           "linear-gradient(145deg, #f7f5f0 0%, #ffffff 35%, #f3efe6 70%, #ebe6dc 100%)",
       }}
     >
-      {/* geometric overlays like the template */}
       <div
         className="pointer-events-none absolute inset-0 opacity-40"
         style={{
@@ -159,12 +153,10 @@ function ElegantScoreboard({
             "linear-gradient(135deg, transparent 40%, rgba(201,168,76,0.06) 40%, rgba(201,168,76,0.06) 60%, transparent 60%), linear-gradient(-135deg, transparent 45%, rgba(180,160,120,0.05) 45%, rgba(180,160,120,0.05) 55%, transparent 55%)",
         }}
       />
-      {/* gold frame */}
       <div className="pointer-events-none absolute inset-3 rounded-xl border border-[#c9a84c]/50" />
       <div className="pointer-events-none absolute inset-[14px] rounded-lg border border-[#c9a84c]/25" />
 
       <div className="relative px-4 py-8 sm:px-8 sm:py-10">
-        {/* header */}
         <div className="mb-6 flex flex-col items-center gap-2">
           <div className="flex items-center gap-3 text-[#c9a84c]">
             <span className="h-px w-8 bg-[#c9a84c]/60 sm:w-12" />
@@ -181,7 +173,6 @@ function ElegantScoreboard({
           ) : null}
         </div>
 
-        {/* teams + score */}
         <div className="flex items-center justify-between gap-2 sm:gap-4">
           <ElegantTeam
             id={match.homeId}
@@ -197,6 +188,15 @@ function ElegantScoreboard({
               <span className="mx-1 text-3xl font-light text-[#c9a84c]">–</span>
               {match.awayScore}
             </p>
+            {match.setScores?.length ? (
+              <p className="mt-2 text-xs tabular-nums text-[#8a8478]">
+                {match.setScores.map((s, i) => (
+                  <span key={i} className="mx-1">
+                    {s.home}-{s.away}
+                  </span>
+                ))}
+              </p>
+            ) : null}
             <div className="mt-4 flex items-center justify-center gap-2 text-[#c9a84c]">
               <span className="h-px w-6 bg-[#c9a84c]/50" />
               <span className="size-1.5 rotate-45 bg-[#c9a84c]" />
@@ -213,7 +213,6 @@ function ElegantScoreboard({
           />
         </div>
 
-        {/* names under circles (like the sample) */}
         <div className="mt-5 grid grid-cols-2 gap-4 text-center">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-[#1a1a1a] sm:text-xs">
             {match.homeName}
@@ -223,7 +222,6 @@ function ElegantScoreboard({
           </p>
         </div>
 
-        {/* FT footer */}
         <div className="mt-8 flex flex-col items-center gap-1">
           <div className="flex items-center gap-3 text-[#c9a84c]">
             <span className="h-px w-10 bg-[#c9a84c]/50" />
@@ -260,9 +258,7 @@ function ElegantTeam({
 
   const inner = (
     <div className="flex flex-col items-center">
-      <div
-        className="flex size-[88px] items-center justify-center rounded-full border-[1.5px] border-[#c9a84c]/70 bg-white/80 shadow-[inset_0_0_0_4px_rgba(255,255,255,0.9)] sm:size-[100px]"
-      >
+      <div className="flex size-[88px] items-center justify-center rounded-full border-[1.5px] border-[#c9a84c]/70 bg-white/80 shadow-[inset_0_0_0_4px_rgba(255,255,255,0.9)] sm:size-[100px]">
         <div className="flex size-[72px] items-center justify-center overflow-hidden rounded-full bg-white sm:size-[80px]">
           {crest}
         </div>
