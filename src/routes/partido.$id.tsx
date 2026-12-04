@@ -153,12 +153,7 @@ function resolveBadgeSrc(id?: string, name?: string, badgeUrl?: string): string 
 }
 
 async function captureNodeToPng(node: HTMLElement): Promise<string> {
-  // Lightweight capture without new dependency: SVG foreignObject + canvas
-  const width = Math.ceil(node.offsetWidth);
-  const height = Math.ceil(node.offsetHeight);
   const scale = Math.min(2, window.devicePixelRatio || 2);
-
-  // Clone and inline computed styles is heavy; prefer html-to-image from CDN
   const mod = await import(
     /* @vite-ignore */
     "https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/+esm"
@@ -169,7 +164,6 @@ async function captureNodeToPng(node: HTMLElement): Promise<string> {
     pixelRatio: scale,
     backgroundColor: "#f7f5f0",
     style: {
-      // Keep exact on-screen size; pixelRatio only increases resolution
       transform: "none",
     },
   });
@@ -355,7 +349,6 @@ function ElegantTeam({
     <img
       src={src}
       alt=""
-      crossOrigin="anonymous"
       className="h-[90%] w-[90%] object-contain bg-transparent"
       style={{ background: "transparent" }}
     />
