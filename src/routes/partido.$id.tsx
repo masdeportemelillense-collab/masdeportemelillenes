@@ -39,6 +39,8 @@ function MatchPage() {
   const home = match.homeId ? getTeam(match.homeId) : undefined;
   const away = match.awayId ? getTeam(match.awayId) : undefined;
 
+  const useElegant = match.id === "melb-j9";
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <p className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted">
@@ -46,58 +48,62 @@ function MatchPage() {
         {sportLabel[match.sport]} · {competitionLine(match)}
       </p>
 
-      <section className="rounded-2xl bg-surface px-4 py-8 text-center shadow-[var(--shadow-border)] sm:px-8">
-        {match.status === "live" && (
-          <p className="mb-4 inline-flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-live">
-            <span className="pulse-live size-1.5 rounded-full bg-live" />
-            {match.source === "api" ? "Marcador oficial" : "En directo"} · {match.period} ·{" "}
-            {match.displayClock}
-          </p>
-        )}
-        {match.status === "suspended" && (
-          <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-loss">Suspendido</p>
-        )}
-        {match.status === "finished" && (
-          <p className="mb-4 text-xs font-medium uppercase tracking-wider text-muted">
-            {match.source === "api" ? "Final oficial" : "Finalizado"}
-          </p>
-        )}
-        {match.status === "scheduled" && (
-          <p className="mb-4 text-xs font-medium uppercase tracking-wider text-muted">
-            {formatKickoff(match.kickoff)}
-          </p>
-        )}
+      {useElegant ? (
+        <ElegantScoreboard match={match} home={home} away={away} />
+      ) : (
+        <section className="rounded-2xl bg-surface px-4 py-8 text-center shadow-[var(--shadow-border)] sm:px-8">
+          {match.status === "live" && (
+            <p className="mb-4 inline-flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-live">
+              <span className="pulse-live size-1.5 rounded-full bg-live" />
+              {match.source === "api" ? "Marcador oficial" : "En directo"} · {match.period} ·{" "}
+              {match.displayClock}
+            </p>
+          )}
+          {match.status === "suspended" && (
+            <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-loss">Suspendido</p>
+          )}
+          {match.status === "finished" && (
+            <p className="mb-4 text-xs font-medium uppercase tracking-wider text-muted">
+              {match.source === "api" ? "Final oficial" : "Finalizado"}
+            </p>
+          )}
+          {match.status === "scheduled" && (
+            <p className="mb-4 text-xs font-medium uppercase tracking-wider text-muted">
+              {formatKickoff(match.kickoff)}
+            </p>
+          )}
 
-        <div className="flex items-center justify-between gap-3">
-          <TeamBlock id={match.homeId} name={match.homeName} short={match.homeShort} team={home} badgeUrl={match.homeBadge} />
-          <div className="shrink-0 whitespace-nowrap px-1 text-center">
-            {match.status === "suspended" ? (
-              <p className="font-display text-2xl font-semibold uppercase leading-none text-loss sm:text-3xl">Suspendido</p>
-            ) : match.status === "scheduled" ? (
-              <p className="font-display text-5xl leading-none text-muted">vs</p>
-            ) : (
-              <p className={cn("whitespace-nowrap font-display text-4xl leading-none tabular-nums sm:text-6xl", match.status === "live" && "text-live")}>
-                {match.homeScore}
-                <span className="mx-1 text-3xl text-muted">–</span>
-                {match.awayScore}
-              </p>
-            )}
-            {match.setScores?.length || match.pointHome != null ? (
-              <p className="mt-3 text-sm text-muted">
-                {(match.setScores ?? []).map((s, i) => (
-                  <span key={i} className="mx-1 tabular-nums">{s.home}-{s.away}</span>
-                ))}
-                {match.status === "live" ? <span className="mx-1 font-medium text-live">{match.pointHome ?? 0}-{match.pointAway ?? 0}</span> : null}
-              </p>
-            ) : null}
+          <div className="flex items-center justify-between gap-3">
+            <TeamBlock id={match.homeId} name={match.homeName} short={match.homeShort} team={home} badgeUrl={match.homeBadge} />
+            <div className="shrink-0 whitespace-nowrap px-1 text-center">
+              {match.status === "suspended" ? (
+                <p className="font-display text-2xl font-semibold uppercase leading-none text-loss sm:text-3xl">Suspendido</p>
+              ) : match.status === "scheduled" ? (
+                <p className="font-display text-5xl leading-none text-muted">vs</p>
+              ) : (
+                <p className={cn("whitespace-nowrap font-display text-4xl leading-none tabular-nums sm:text-6xl", match.status === "live" && "text-live")}>
+                  {match.homeScore}
+                  <span className="mx-1 text-3xl text-muted">–</span>
+                  {match.awayScore}
+                </p>
+              )}
+              {match.setScores?.length || match.pointHome != null ? (
+                <p className="mt-3 text-sm text-muted">
+                  {(match.setScores ?? []).map((s, i) => (
+                    <span key={i} className="mx-1 tabular-nums">{s.home}-{s.away}</span>
+                  ))}
+                  {match.status === "live" ? <span className="mx-1 font-medium text-live">{match.pointHome ?? 0}-{match.pointAway ?? 0}</span> : null}
+                </p>
+              ) : null}
+            </div>
+            <TeamBlock id={match.awayId} name={match.awayName} short={match.awayShort} team={away} badgeUrl={match.awayBadge} />
           </div>
-          <TeamBlock id={match.awayId} name={match.awayName} short={match.awayShort} team={away} badgeUrl={match.awayBadge} />
-        </div>
-        <p className="mt-6 text-xs text-subtle">{match.venue}</p>
-        {match.source === "api" && (
-          <p className="mt-2 text-[11px] uppercase tracking-wider text-accent">Actualización automática · TheSportsDB</p>
-        )}
-      </section>
+          <p className="mt-6 text-xs text-subtle">{match.venue}</p>
+          {match.source === "api" && (
+            <p className="mt-2 text-[11px] uppercase tracking-wider text-accent">Actualización automática · TheSportsDB</p>
+          )}
+        </section>
+      )}
 
       <AdminBadgeEditor match={match} />
 
@@ -125,6 +131,150 @@ function MatchPage() {
 
       {league && <p className="text-xs text-subtle">{league.name}</p>}
     </div>
+  );
+}
+
+function ElegantScoreboard({
+  match,
+  home,
+  away,
+}: {
+  match: ResolvedMatch;
+  home?: ReturnType<typeof getTeam>;
+  away?: ReturnType<typeof getTeam>;
+}) {
+  return (
+    <section
+      className="relative overflow-hidden rounded-2xl border border-[#c9a84c]/40 shadow-[0_8px_32px_rgba(0,0,0,0.12)]"
+      style={{
+        background:
+          "linear-gradient(145deg, #f7f5f0 0%, #ffffff 35%, #f3efe6 70%, #ebe6dc 100%)",
+      }}
+    >
+      {/* geometric overlays like the template */}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-40"
+        style={{
+          backgroundImage:
+            "linear-gradient(135deg, transparent 40%, rgba(201,168,76,0.06) 40%, rgba(201,168,76,0.06) 60%, transparent 60%), linear-gradient(-135deg, transparent 45%, rgba(180,160,120,0.05) 45%, rgba(180,160,120,0.05) 55%, transparent 55%)",
+        }}
+      />
+      {/* gold frame */}
+      <div className="pointer-events-none absolute inset-3 rounded-xl border border-[#c9a84c]/50" />
+      <div className="pointer-events-none absolute inset-[14px] rounded-lg border border-[#c9a84c]/25" />
+
+      <div className="relative px-4 py-8 sm:px-8 sm:py-10">
+        {/* header */}
+        <div className="mb-6 flex flex-col items-center gap-2">
+          <div className="flex items-center gap-3 text-[#c9a84c]">
+            <span className="h-px w-8 bg-[#c9a84c]/60 sm:w-12" />
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
+              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.4" />
+              <path d="M12 3c2.2 2.5 3.5 5.5 3.5 9s-1.3 6.5-3.5 9c-2.2-2.5-3.5-5.5-3.5-9s1.3-6.5 3.5-9z" stroke="currentColor" strokeWidth="1.2" />
+              <path d="M3.5 9.5h17M3.5 14.5h17" stroke="currentColor" strokeWidth="1.1" />
+            </svg>
+            <span className="h-px w-8 bg-[#c9a84c]/60 sm:w-12" />
+          </div>
+          <p className="text-[11px] font-semibold tracking-[0.35em] text-[#2a2a2a]">PARTIDO</p>
+          {match.jornada ? (
+            <p className="text-[10px] font-medium tracking-[0.2em] text-[#c9a84c]">JORNADA {match.jornada}</p>
+          ) : null}
+        </div>
+
+        {/* teams + score */}
+        <div className="flex items-center justify-between gap-2 sm:gap-4">
+          <ElegantTeam
+            id={match.homeId}
+            name={match.homeName}
+            short={match.homeShort}
+            team={home}
+            badgeUrl={match.homeBadge}
+          />
+
+          <div className="shrink-0 px-1 text-center">
+            <p className="font-display text-5xl font-bold leading-none tabular-nums text-[#1a1a1a] sm:text-6xl">
+              {match.homeScore}
+              <span className="mx-1 text-3xl font-light text-[#c9a84c]">–</span>
+              {match.awayScore}
+            </p>
+            <div className="mt-4 flex items-center justify-center gap-2 text-[#c9a84c]">
+              <span className="h-px w-6 bg-[#c9a84c]/50" />
+              <span className="size-1.5 rotate-45 bg-[#c9a84c]" />
+              <span className="h-px w-6 bg-[#c9a84c]/50" />
+            </div>
+          </div>
+
+          <ElegantTeam
+            id={match.awayId}
+            name={match.awayName}
+            short={match.awayShort}
+            team={away}
+            badgeUrl={match.awayBadge}
+          />
+        </div>
+
+        {/* names under circles (like the sample) */}
+        <div className="mt-5 grid grid-cols-2 gap-4 text-center">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#1a1a1a] sm:text-xs">
+            {match.homeName}
+          </p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#1a1a1a] sm:text-xs">
+            {match.awayName}
+          </p>
+        </div>
+
+        {/* FT footer */}
+        <div className="mt-8 flex flex-col items-center gap-1">
+          <div className="flex items-center gap-3 text-[#c9a84c]">
+            <span className="h-px w-10 bg-[#c9a84c]/50" />
+            <span className="text-sm font-semibold tracking-[0.25em]">FT</span>
+            <span className="h-px w-10 bg-[#c9a84c]/50" />
+          </div>
+          <p className="text-[10px] font-medium tracking-[0.3em] text-[#c9a84c]">TIEMPO COMPLETO</p>
+        </div>
+
+        <p className="mt-5 text-center text-[10px] text-[#8a8478]">{match.venue}</p>
+      </div>
+    </section>
+  );
+}
+
+function ElegantTeam({
+  id,
+  name,
+  short,
+  team,
+  badgeUrl,
+}: {
+  id?: string;
+  name: string;
+  short: string;
+  team?: ReturnType<typeof getTeam>;
+  badgeUrl?: string;
+}) {
+  const crest = team ? (
+    <Crest team={{ ...team, badgeUrl }} size={72} className="!rounded-full !bg-transparent !p-0" />
+  ) : (
+    <OpponentMark short={short} name={name} size={72} badgeUrl={badgeUrl} />
+  );
+
+  const inner = (
+    <div className="flex flex-col items-center">
+      <div
+        className="flex size-[88px] items-center justify-center rounded-full border-[1.5px] border-[#c9a84c]/70 bg-white/80 shadow-[inset_0_0_0_4px_rgba(255,255,255,0.9)] sm:size-[100px]"
+      >
+        <div className="flex size-[72px] items-center justify-center overflow-hidden rounded-full bg-white sm:size-[80px]">
+          {crest}
+        </div>
+      </div>
+    </div>
+  );
+
+  if (!id) return <div className="flex min-w-0 flex-1 flex-col items-center">{inner}</div>;
+  return (
+    <Link to="/equipo/$slug" params={{ slug: id }} className="flex min-w-0 flex-1 flex-col items-center hover:opacity-90">
+      {inner}
+    </Link>
   );
 }
 
