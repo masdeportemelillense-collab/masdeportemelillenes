@@ -1,4 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 import { AdminBadgeEditor } from "@/components/admin-badge";
 import { Crest, OpponentMark, TeamBadge } from "@/components/crest";
 import { Group9Board } from "@/components/group9-board";
@@ -13,6 +15,7 @@ import { matchById } from "@/data/matches";
 import { officialBadge } from "@/data/official-badges";
 import { solofutsalBadge } from "@/data/solofutsal-badges";
 import { getTeam } from "@/data/teams";
+import { adminSession } from "@/lib/admin/actions";
 import { useFeed } from "@/lib/api/feed";
 import { resolveMatch, useNow } from "@/lib/live";
 import { sportLabel } from "@/lib/sports";
@@ -149,6 +152,29 @@ function resolveBadgeSrc(id?: string, name?: string, badgeUrl?: string): string 
   );
 }
 
+async function captureNodeToPng(node: HTMLElement): Promise<string> {
+  // Lightweight capture without new dependency: SVG foreignObject + canvas
+  const width = Math.ceil(node.offsetWidth);
+  const height = Math.ceil(node.offsetHeight);
+  const scale = Math.min(2, window.devicePixelRatio || 2);
+
+  // Clone and inline computed styles is heavy; prefer html-to-image from CDN
+  const mod = await import(
+    /* @vite-ignore */
+    "https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/+esm"
+  );
+  const toPng = (mod as { toPng: (el: HTMLElement, opts?: Record<string, unknown>) => Promise<string> }).toPng;
+  return toPng(node, {
+    cacheBust: true,
+    pixelRatio: scale,
+    backgroundColor: "#f7f5f0",
+    style: {
+      // Keep exact on-screen size; pixelRatio only increases resolution
+      transform: "none",
+    },
+  });
+}
+
 function ElegantScoreboard({
   match,
   home,
@@ -158,109 +184,155 @@ function ElegantScoreboard({
   home?: ReturnType<typeof getTeam>;
   away?: ReturnType<typeof getTeam>;
 }) {
+  const cardRef = useRef<HTMLElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const session = useQuery({
+    queryKey: ["admin-session"],
+    queryFn: () => adminSession(),
+    staleTime: 30_000,
+  });
+  const isAdmin = Boolean(session.data?.ok && session.data.scope === "all");
+
+  const onDownload = async () => {
+    if (!cardRef.current || busy) return;
+    setBusy(true);
+    setErr("");
+    try {
+      const dataUrl = await captureNodeToPng(cardRef.current);
+      const a = document.createElement("a");
+      const safe = `${match.homeShort}-${match.awayShort}-${match.id}`
+        .replace(/[^a-zA-Z0-9-_]+/g, "-")
+        .replace(/-+/g, "-");
+      a.download = `partido-${safe}.png`;
+      a.href = dataUrl;
+      a.click();
+    } catch (e) {
+      console.error(e);
+      setErr("No se pudo generar la imagen. Prueba de nuevo.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <section
-      className="relative overflow-hidden rounded-2xl border border-[#c9a84c]/40 shadow-[0_8px_32px_rgba(0,0,0,0.12)]"
-      style={{
-        background:
-          "linear-gradient(145deg, #f7f5f0 0%, #ffffff 35%, #f3efe6 70%, #ebe6dc 100%)",
-      }}
-    >
-      <div
-        className="pointer-events-none absolute inset-0 opacity-40"
+    <div className="space-y-2">
+      <section
+        ref={cardRef}
+        className="relative overflow-hidden rounded-2xl border border-[#c9a84c]/40 shadow-[0_8px_32px_rgba(0,0,0,0.12)]"
         style={{
-          backgroundImage:
-            "linear-gradient(135deg, transparent 40%, rgba(201,168,76,0.06) 40%, rgba(201,168,76,0.06) 60%, transparent 60%), linear-gradient(-135deg, transparent 45%, rgba(180,160,120,0.05) 45%, rgba(180,160,120,0.05) 55%, transparent 55%)",
+          background:
+            "linear-gradient(145deg, #f7f5f0 0%, #ffffff 35%, #f3efe6 70%, #ebe6dc 100%)",
         }}
-      />
-      <div className="pointer-events-none absolute inset-3 rounded-xl border border-[#c9a84c]/50" />
-      <div className="pointer-events-none absolute inset-[14px] rounded-lg border border-[#c9a84c]/25" />
+      >
+        <div
+          className="pointer-events-none absolute inset-0 opacity-40"
+          style={{
+            backgroundImage:
+              "linear-gradient(135deg, transparent 40%, rgba(201,168,76,0.06) 40%, rgba(201,168,76,0.06) 60%, transparent 60%), linear-gradient(-135deg, transparent 45%, rgba(180,160,120,0.05) 45%, rgba(180,160,120,0.05) 55%, transparent 55%)",
+          }}
+        />
+        <div className="pointer-events-none absolute inset-3 rounded-xl border border-[#c9a84c]/50" />
+        <div className="pointer-events-none absolute inset-[14px] rounded-lg border border-[#c9a84c]/25" />
 
-      <div className="relative px-4 py-8 sm:px-8 sm:py-10">
-        <div className="mb-6 flex flex-col items-center gap-2">
-          <div className="flex items-center gap-3 text-[#c9a84c]">
-            <span className="h-px w-8 bg-[#c9a84c]/60 sm:w-12" />
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
-              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.4" />
-              <path d="M12 3c2.2 2.5 3.5 5.5 3.5 9s-1.3 6.5-3.5 9c-2.2-2.5-3.5-5.5-3.5-9s1.3-6.5 3.5-9z" stroke="currentColor" strokeWidth="1.2" />
-              <path d="M3.5 9.5h17M3.5 14.5h17" stroke="currentColor" strokeWidth="1.1" />
-            </svg>
-            <span className="h-px w-8 bg-[#c9a84c]/60 sm:w-12" />
-          </div>
-          <p className="text-[11px] font-semibold tracking-[0.35em] text-[#2a2a2a]">PARTIDO</p>
-          {match.jornada ? (
-            <p className="text-[10px] font-medium tracking-[0.2em] text-[#c9a84c]">JORNADA {match.jornada}</p>
-          ) : null}
-        </div>
-
-        {/* Row: badges + main score only (sets go below so they never push the layout) */}
-        <div className="flex items-center justify-between gap-2 sm:gap-4">
-          <ElegantTeam
-            id={match.homeId}
-            name={match.homeName}
-            short={match.homeShort}
-            team={home}
-            badgeUrl={match.homeBadge}
-          />
-
-          <div className="flex min-w-0 shrink-0 flex-col items-center px-1">
-            <p className="font-display text-5xl font-bold leading-none tabular-nums text-[#1a1a1a] sm:text-6xl">
-              {match.homeScore}
-              <span className="mx-1 text-3xl font-light text-[#c9a84c]">–</span>
-              {match.awayScore}
-            </p>
-            <div className="mt-4 flex items-center justify-center gap-2 text-[#c9a84c]">
-              <span className="h-px w-6 bg-[#c9a84c]/50" />
-              <span className="size-1.5 rotate-45 bg-[#c9a84c]" />
-              <span className="h-px w-6 bg-[#c9a84c]/50" />
+        <div className="relative px-4 py-8 sm:px-8 sm:py-10">
+          <div className="mb-6 flex flex-col items-center gap-2">
+            <div className="flex items-center gap-3 text-[#c9a84c]">
+              <span className="h-px w-8 bg-[#c9a84c]/60 sm:w-12" />
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
+                <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.4" />
+                <path d="M12 3c2.2 2.5 3.5 5.5 3.5 9s-1.3 6.5-3.5 9c-2.2-2.5-3.5-5.5-3.5-9s1.3-6.5 3.5-9z" stroke="currentColor" strokeWidth="1.2" />
+                <path d="M3.5 9.5h17M3.5 14.5h17" stroke="currentColor" strokeWidth="1.1" />
+              </svg>
+              <span className="h-px w-8 bg-[#c9a84c]/60 sm:w-12" />
             </div>
+            <p className="text-[11px] font-semibold tracking-[0.35em] text-[#2a2a2a]">PARTIDO</p>
+            {match.jornada ? (
+              <p className="text-[10px] font-medium tracking-[0.2em] text-[#c9a84c]">JORNADA {match.jornada}</p>
+            ) : null}
           </div>
 
-          <ElegantTeam
-            id={match.awayId}
-            name={match.awayName}
-            short={match.awayShort}
-            team={away}
-            badgeUrl={match.awayBadge}
-          />
-        </div>
+          <div className="flex items-center justify-between gap-2 sm:gap-4">
+            <ElegantTeam
+              id={match.homeId}
+              name={match.homeName}
+              short={match.homeShort}
+              team={home}
+              badgeUrl={match.homeBadge}
+            />
 
-        {/* Team names */}
-        <div className="mt-5 grid grid-cols-2 gap-4 text-center">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#1a1a1a] sm:text-xs">
-            {match.homeName}
-          </p>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#1a1a1a] sm:text-xs">
-            {match.awayName}
-          </p>
-        </div>
+            <div className="flex min-w-0 shrink-0 flex-col items-center px-1">
+              <p className="font-display text-5xl font-bold leading-none tabular-nums text-[#1a1a1a] sm:text-6xl">
+                {match.homeScore}
+                <span className="mx-1 text-3xl font-light text-[#c9a84c]">–</span>
+                {match.awayScore}
+              </p>
+              <div className="mt-4 flex items-center justify-center gap-2 text-[#c9a84c]">
+                <span className="h-px w-6 bg-[#c9a84c]/50" />
+                <span className="size-1.5 rotate-45 bg-[#c9a84c]" />
+                <span className="h-px w-6 bg-[#c9a84c]/50" />
+              </div>
+            </div>
 
-        {/* Set scores on their own full-width line */}
-        {match.setScores?.length ? (
-          <p className="mt-4 text-center text-[11px] leading-relaxed tracking-wide text-[#8a8478] sm:text-xs">
-            {match.setScores.map((s, i) => (
-              <span key={i}>
-                {i > 0 ? <span className="mx-1.5 text-[#c9a84c]/60">·</span> : null}
-                <span className="tabular-nums">
-                  {s.home}-{s.away}
+            <ElegantTeam
+              id={match.awayId}
+              name={match.awayName}
+              short={match.awayShort}
+              team={away}
+              badgeUrl={match.awayBadge}
+            />
+          </div>
+
+          <div className="mt-5 grid grid-cols-2 gap-4 text-center">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#1a1a1a] sm:text-xs">
+              {match.homeName}
+            </p>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#1a1a1a] sm:text-xs">
+              {match.awayName}
+            </p>
+          </div>
+
+          {match.setScores?.length ? (
+            <p className="mt-4 text-center text-[11px] leading-relaxed tracking-wide text-[#8a8478] sm:text-xs">
+              {match.setScores.map((s, i) => (
+                <span key={i}>
+                  {i > 0 ? <span className="mx-1.5 text-[#c9a84c]/60">·</span> : null}
+                  <span className="tabular-nums">
+                    {s.home}-{s.away}
+                  </span>
                 </span>
-              </span>
-            ))}
-          </p>
-        ) : null}
+              ))}
+            </p>
+          ) : null}
 
-        <div className="mt-8 flex flex-col items-center gap-1">
-          <div className="flex items-center gap-3 text-[#c9a84c]">
-            <span className="h-px w-10 bg-[#c9a84c]/50" />
-            <span className="text-sm font-semibold tracking-[0.25em]">FT</span>
-            <span className="h-px w-10 bg-[#c9a84c]/50" />
+          <div className="mt-8 flex flex-col items-center gap-1">
+            <div className="flex items-center gap-3 text-[#c9a84c]">
+              <span className="h-px w-10 bg-[#c9a84c]/50" />
+              <span className="text-sm font-semibold tracking-[0.25em]">FT</span>
+              <span className="h-px w-10 bg-[#c9a84c]/50" />
+            </div>
+            <p className="text-[10px] font-medium tracking-[0.3em] text-[#c9a84c]">TIEMPO COMPLETO</p>
           </div>
-          <p className="text-[10px] font-medium tracking-[0.3em] text-[#c9a84c]">TIEMPO COMPLETO</p>
-        </div>
 
-        <p className="mt-5 text-center text-[10px] text-[#8a8478]">{match.venue}</p>
-      </div>
-    </section>
+          <p className="mt-5 text-center text-[10px] text-[#8a8478]">{match.venue}</p>
+        </div>
+      </section>
+
+      {isAdmin ? (
+        <div className="flex flex-col items-end gap-1">
+          <button
+            type="button"
+            onClick={() => void onDownload()}
+            disabled={busy}
+            className="h-9 rounded-md bg-accent px-3 text-xs font-medium text-bg disabled:opacity-60"
+          >
+            {busy ? "Generando…" : "Descargar foto"}
+          </button>
+          {err ? <p className="text-xs text-loss">{err}</p> : null}
+          <p className="text-[10px] text-muted">Solo visible para administrador · PNG del recuadro tal cual</p>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -283,6 +355,7 @@ function ElegantTeam({
     <img
       src={src}
       alt=""
+      crossOrigin="anonymous"
       className="h-[90%] w-[90%] object-contain bg-transparent"
       style={{ background: "transparent" }}
     />
