@@ -152,21 +152,109 @@ function resolveBadgeSrc(id?: string, name?: string, badgeUrl?: string): string 
   );
 }
 
-async function captureNodeToPng(node: HTMLElement): Promise<string> {
-  const scale = Math.min(2, window.devicePixelRatio || 2);
-  const mod = await import(
-    /* @vite-ignore */
-    "https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/+esm"
-  );
-  const toPng = (mod as { toPng: (el: HTMLElement, opts?: Record<string, unknown>) => Promise<string> }).toPng;
-  return toPng(node, {
-    cacheBust: true,
-    pixelRatio: scale,
-    backgroundColor: "#f7f5f0",
-    style: {
-      transform: "none",
-    },
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
   });
+}
+
+async function urlToDataUrl(src: string): Promise<string> {
+  if (src.startsWith("data:")) return src;
+  const absolute = src.startsWith("http") ? src : new URL(src, window.location.origin).href;
+  // Same-origin first
+  try {
+    const sameOrigin =
+      absolute.startsWith(window.location.origin) || absolute.startsWith("/") || !absolute.startsWith("http");
+    if (sameOrigin) {
+      const res = await fetch(absolute.startsWith("http") ? absolute : src, { credentials: "same-origin" });
+      if (res.ok) return blobToDataUrl(await res.blob());
+    }
+  } catch {
+    /* fall through */
+  }
+  // Public image proxy so external badges can be inlined (avoids canvas taint)
+  const proxy = `https://wsrv.nl/?url=${encodeURIComponent(absolute)}&output=png`;
+  const res = await fetch(proxy);
+  if (!res.ok) throw new Error(`No se pudo cargar escudo: ${src}`);
+  return blobToDataUrl(await res.blob());
+}
+
+async function inlineImages(root: HTMLElement): Promise<void> {
+  const imgs = Array.from(root.querySelectorAll("img"));
+  await Promise.all(
+    imgs.map(async (img) => {
+      const src = img.currentSrc || img.getAttribute("src") || "";
+      if (!src) return;
+      try {
+        const data = await urlToDataUrl(src);
+        img.setAttribute("src", data);
+        img.removeAttribute("srcset");
+      } catch {
+        // Leave broken external as-is; capture may omit it
+      }
+    }),
+  );
+}
+
+async function captureNodeToPng(node: HTMLElement): Promise<string> {
+  const scale = Math.min(2, Math.max(2, window.devicePixelRatio || 2));
+  const width = Math.ceil(node.offsetWidth);
+  const height = Math.ceil(node.offsetHeight);
+  if (width < 2 || height < 2) throw new Error("Recuadro vacío");
+
+  const clone = node.cloneNode(true) as HTMLElement;
+  clone.style.margin = "0";
+  clone.style.position = "static";
+  clone.style.transform = "none";
+  clone.style.width = `${width}px`;
+  clone.style.height = `${height}px`;
+
+  // Off-screen host so layout/fonts apply
+  const host = document.createElement("div");
+  host.setAttribute("aria-hidden", "true");
+  host.style.cssText =
+    "position:fixed;left:-10000px;top:0;pointer-events:none;opacity:0;z-index:-1;";
+  host.appendChild(clone);
+  document.body.appendChild(host);
+
+  try {
+    await inlineImages(clone);
+    // Give browser a tick to decode data URLs
+    await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas no disponible");
+    ctx.scale(scale, scale);
+    ctx.fillStyle = "#f7f5f0";
+    ctx.fillRect(0, 0, width, height);
+
+    // Serialize clone HTML + computed styles is hard; use foreignObject SVG
+    const xhtml = new XMLSerializer().serializeToString(clone);
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
+      `<foreignObject width="100%" height="100%">` +
+      `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px;margin:0;padding:0;">` +
+      xhtml +
+      `</div></foreignObject></svg>`;
+
+    const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    const img = new Image();
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error("Error al rasterizar el recuadro"));
+      img.src = svgUrl;
+    });
+    ctx.drawImage(img, 0, 0, width, height);
+    return canvas.toDataURL("image/png");
+  } finally {
+    host.remove();
+  }
 }
 
 function ElegantScoreboard({
@@ -203,7 +291,7 @@ function ElegantScoreboard({
       a.click();
     } catch (e) {
       console.error(e);
-      setErr("No se pudo generar la imagen. Prueba de nuevo.");
+      setErr(e instanceof Error ? e.message : "No se pudo generar la imagen. Prueba de nuevo.");
     } finally {
       setBusy(false);
     }
@@ -322,7 +410,7 @@ function ElegantScoreboard({
           >
             {busy ? "Generando…" : "Descargar foto"}
           </button>
-          {err ? <p className="text-xs text-loss">{err}</p> : null}
+          {err ? <p className="max-w-xs text-right text-xs text-loss">{err}</p> : null}
           <p className="text-[10px] text-muted">Solo visible para administrador · PNG del recuadro tal cual</p>
         </div>
       ) : null}
