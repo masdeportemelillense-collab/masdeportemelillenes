@@ -31,42 +31,35 @@ export function MatchPoll({
   matchId,
   homeName,
   awayName,
-  kickoff,
   status,
 }: {
   matchId: string;
   homeName: string;
   awayName: string;
-  kickoff: string;
+  kickoff?: string;
   status: string;
 }) {
   const qc = useQueryClient();
   const q = useQuery({
-    queryKey: ["poll", matchId],
-    queryFn: () => getMatchPoll({ data: { matchId } }),
+    queryKey: ["poll", matchId, status],
+    queryFn: () => getMatchPoll({ data: { matchId, status } }),
     refetchInterval: 30_000,
   });
 
   const vote = useMutation({
-    mutationFn: (choice: PollChoice) => voteMatchPoll({ data: { matchId, choice } }),
+    mutationFn: (choice: PollChoice) => voteMatchPoll({ data: { matchId, choice, status } }),
     onSuccess: (res) => {
       if (res.ok && res.poll) {
-        qc.setQueryData(["poll", matchId], res.poll);
+        qc.setQueryData(["poll", matchId, status], res.poll);
       } else if (!res.ok && "poll" in res && res.poll) {
-        qc.setQueryData(["poll", matchId], res.poll);
+        qc.setQueryData(["poll", matchId, status], res.poll);
       }
       void qc.invalidateQueries({ queryKey: ["poll", matchId] });
     },
   });
 
-  // Client-side close check (server also enforces)
-  const kickoffMs = new Date(kickoff).getTime();
-  const clientClosed =
-    status === "live" ||
-    status === "finished" ||
-    status === "suspended" ||
-    (!Number.isNaN(kickoffMs) && Date.now() >= kickoffMs - 60_000);
-
+  // Solo se cierra cuando el partido está finalizado
+  const clientClosed = status === "finished";
   const data: PollView | undefined = q.data;
   const closed = clientClosed || Boolean(data?.closed);
   const myVote = data?.myVote ?? null;
@@ -80,8 +73,8 @@ export function MatchPoll({
           <h2 className="font-display text-2xl leading-none sm:text-3xl">¿Quién gana?</h2>
           <p className="mt-1 text-[11px] text-muted">
             {closed
-              ? "Encuesta cerrada · un voto por persona"
-              : "Se cierra 1 min antes del inicio · un voto por persona"}
+              ? "Encuesta cerrada · partido finalizado · un voto por persona"
+              : "Abierta hasta el final del partido · un voto por persona"}
           </p>
         </div>
         {total > 0 ? (
