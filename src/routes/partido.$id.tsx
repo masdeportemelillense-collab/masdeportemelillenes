@@ -1,6 +1,5 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { toPng } from "html-to-image";
 import { useRef, useState } from "react";
 import { AdminBadgeEditor } from "@/components/admin-badge";
 import { Crest, OpponentMark, TeamBadge } from "@/components/crest";
@@ -153,6 +152,44 @@ function resolveBadgeSrc(id?: string, name?: string, badgeUrl?: string): string 
   );
 }
 
+type Html2CanvasFn = (
+  element: HTMLElement,
+  options?: Record<string, unknown>,
+) => Promise<HTMLCanvasElement>;
+
+declare global {
+  interface Window {
+    html2canvas?: Html2CanvasFn;
+  }
+}
+
+function loadHtml2Canvas(): Promise<Html2CanvasFn> {
+  if (typeof window.html2canvas === "function") {
+    return Promise.resolve(window.html2canvas);
+  }
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>('script[data-h2c="1"]');
+    if (existing) {
+      existing.addEventListener("load", () => {
+        if (window.html2canvas) resolve(window.html2canvas);
+        else reject(new Error("html2canvas no disponible"));
+      });
+      existing.addEventListener("error", () => reject(new Error("No se pudo cargar el motor de captura")));
+      return;
+    }
+    const s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
+    s.async = true;
+    s.dataset.h2c = "1";
+    s.onload = () => {
+      if (window.html2canvas) resolve(window.html2canvas);
+      else reject(new Error("html2canvas no disponible"));
+    };
+    s.onerror = () => reject(new Error("No se pudo cargar el motor de captura (CDN)"));
+    document.head.appendChild(s);
+  });
+}
+
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -175,11 +212,13 @@ async function urlToDataUrl(src: string): Promise<string> {
   }
   const proxy = `https://wsrv.nl/?url=${encodeURIComponent(absolute)}&output=png`;
   const res = await fetch(proxy);
-  if (!res.ok) throw new Error(`No se pudo cargar escudo`);
+  if (!res.ok) throw new Error("No se pudo cargar un escudo");
   return blobToDataUrl(await res.blob());
 }
 
 async function captureNodeToPng(node: HTMLElement): Promise<string> {
+  const html2canvas = await loadHtml2Canvas();
+
   const imgs = Array.from(node.querySelectorAll("img"));
   const backups = imgs.map((img) => ({
     img,
@@ -202,7 +241,6 @@ async function captureNodeToPng(node: HTMLElement): Promise<string> {
       }),
     );
 
-    // Wait for data-URL images to decode
     await Promise.all(
       imgs.map(
         (img) =>
@@ -217,15 +255,15 @@ async function captureNodeToPng(node: HTMLElement): Promise<string> {
       ),
     );
 
-    const scale = 2;
-    return await toPng(node, {
-      cacheBust: true,
-      pixelRatio: scale,
+    const canvas = await html2canvas(node, {
+      scale: 2,
+      useCORS: true,
+      allowTaint: false,
       backgroundColor: "#f7f5f0",
-      style: {
-        transform: "none",
-      },
+      logging: false,
+      imageTimeout: 15000,
     });
+    return canvas.toDataURL("image/png");
   } finally {
     for (const b of backups) {
       if (b.src != null) b.img.setAttribute("src", b.src);
@@ -267,7 +305,9 @@ function ElegantScoreboard({
         .replace(/-+/g, "-");
       a.download = `partido-${safe}.png`;
       a.href = dataUrl;
+      document.body.appendChild(a);
       a.click();
+      a.remove();
     } catch (e) {
       console.error(e);
       setErr(e instanceof Error ? e.message : "No se pudo generar la imagen. Prueba de nuevo.");
