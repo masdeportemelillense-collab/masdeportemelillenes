@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { AdminBadgeEditor } from "@/components/admin-badge";
 import { Crest, OpponentMark, TeamBadge } from "@/components/crest";
 import { Group9Board } from "@/components/group9-board";
@@ -152,44 +152,6 @@ function resolveBadgeSrc(id?: string, name?: string, badgeUrl?: string): string 
   );
 }
 
-type Html2CanvasFn = (
-  element: HTMLElement,
-  options?: Record<string, unknown>,
-) => Promise<HTMLCanvasElement>;
-
-declare global {
-  interface Window {
-    html2canvas?: Html2CanvasFn;
-  }
-}
-
-function loadHtml2Canvas(): Promise<Html2CanvasFn> {
-  if (typeof window.html2canvas === "function") {
-    return Promise.resolve(window.html2canvas);
-  }
-  return new Promise((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>('script[data-h2c="1"]');
-    if (existing) {
-      existing.addEventListener("load", () => {
-        if (window.html2canvas) resolve(window.html2canvas);
-        else reject(new Error("html2canvas no disponible"));
-      });
-      existing.addEventListener("error", () => reject(new Error("No se pudo cargar el motor de captura")));
-      return;
-    }
-    const s = document.createElement("script");
-    s.src = "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
-    s.async = true;
-    s.dataset.h2c = "1";
-    s.onload = () => {
-      if (window.html2canvas) resolve(window.html2canvas);
-      else reject(new Error("html2canvas no disponible"));
-    };
-    s.onerror = () => reject(new Error("No se pudo cargar el motor de captura (CDN)"));
-    document.head.appendChild(s);
-  });
-}
-
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -199,228 +161,317 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-async function urlToDataUrl(src: string): Promise<string> {
-  if (src.startsWith("data:")) return src;
-  const absolute = src.startsWith("http") ? src : new URL(src, window.location.origin).href;
+async function urlToDataUrl(src: string): Promise<string | null> {
   try {
-    if (absolute.startsWith(window.location.origin) || src.startsWith("/")) {
-      const res = await fetch(src.startsWith("/") ? src : absolute, { credentials: "same-origin" });
-      if (res.ok) return blobToDataUrl(await res.blob());
-    }
-  } catch {
-    /* fall through */
-  }
-  const proxy = `https://wsrv.nl/?url=${encodeURIComponent(absolute)}&output=png`;
-  const res = await fetch(proxy);
-  if (!res.ok) throw new Error("No se pudo cargar un escudo");
-  return blobToDataUrl(await res.blob());
-}
-
-const STYLE_PROPS = [
-  "color",
-  "backgroundColor",
-  "backgroundImage",
-  "backgroundSize",
-  "backgroundPosition",
-  "backgroundRepeat",
-  "borderTopColor",
-  "borderRightColor",
-  "borderBottomColor",
-  "borderLeftColor",
-  "borderTopWidth",
-  "borderRightWidth",
-  "borderBottomWidth",
-  "borderLeftWidth",
-  "borderTopStyle",
-  "borderRightStyle",
-  "borderBottomStyle",
-  "borderLeftStyle",
-  "borderTopLeftRadius",
-  "borderTopRightRadius",
-  "borderBottomRightRadius",
-  "borderBottomLeftRadius",
-  "boxShadow",
-  "opacity",
-  "fontFamily",
-  "fontSize",
-  "fontWeight",
-  "fontStyle",
-  "letterSpacing",
-  "lineHeight",
-  "textAlign",
-  "textTransform",
-  "textDecoration",
-  "paddingTop",
-  "paddingRight",
-  "paddingBottom",
-  "paddingLeft",
-  "marginTop",
-  "marginRight",
-  "marginBottom",
-  "marginLeft",
-  "display",
-  "flexDirection",
-  "flexWrap",
-  "justifyContent",
-  "alignItems",
-  "alignSelf",
-  "gap",
-  "rowGap",
-  "columnGap",
-  "width",
-  "height",
-  "minWidth",
-  "minHeight",
-  "maxWidth",
-  "maxHeight",
-  "position",
-  "top",
-  "right",
-  "bottom",
-  "left",
-  "zIndex",
-  "overflow",
-  "overflowX",
-  "overflowY",
-  "transform",
-  "gridTemplateColumns",
-  "gridTemplateRows",
-  "gridColumn",
-  "gridRow",
-  "objectFit",
-  "objectPosition",
-  "whiteSpace",
-  "wordBreak",
-  "boxSizing",
-] as const;
-
-function sanitizeColorValue(value: string): string {
-  // Drop values html2canvas cannot parse; getComputedStyle usually already gives rgb()
-  if (/oklab|oklch|color-mix|lab\(|lch\(/i.test(value)) {
-    return "";
-  }
-  return value;
-}
-
-function inlineComputedStyles(source: HTMLElement, target: HTMLElement) {
-  const cs = window.getComputedStyle(source);
-  for (const prop of STYLE_PROPS) {
+    if (src.startsWith("data:")) return src;
+    const absolute = src.startsWith("http") ? src : new URL(src, window.location.origin).href;
     try {
-      const raw = cs.getPropertyValue(
-        prop.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`),
-      );
-      const value = sanitizeColorValue(raw || (cs as unknown as Record<string, string>)[prop] || "");
-      if (value) target.style.setProperty(
-        prop.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`),
-        value,
-      );
+      if (absolute.startsWith(window.location.origin) || src.startsWith("/")) {
+        const res = await fetch(src.startsWith("/") ? src : absolute, { credentials: "same-origin" });
+        if (res.ok) return blobToDataUrl(await res.blob());
+      }
     } catch {
-      /* ignore */
+      /* fall through */
     }
+    const proxy = `https://wsrv.nl/?url=${encodeURIComponent(absolute)}&output=png`;
+    const res = await fetch(proxy);
+    if (!res.ok) return null;
+    return blobToDataUrl(await res.blob());
+  } catch {
+    return null;
   }
-  // Ensure layout size locked
-  target.style.boxSizing = "border-box";
 }
 
-function deepInline(source: HTMLElement, target: HTMLElement) {
-  inlineComputedStyles(source, target);
-  const sChildren = Array.from(source.children);
-  const tChildren = Array.from(target.children);
-  for (let i = 0; i < sChildren.length && i < tChildren.length; i++) {
-    const s = sChildren[i];
-    const t = tChildren[i];
-    if (s instanceof HTMLElement && t instanceof HTMLElement) {
-      deepInline(s, t);
-    } else if (s instanceof SVGElement && t instanceof SVGElement) {
-      // copy basic svg presentation
-      try {
-        const cs = window.getComputedStyle(s);
-        const fill = sanitizeColorValue(cs.fill);
-        const stroke = sanitizeColorValue(cs.stroke);
-        if (fill) t.setAttribute("fill", fill);
-        if (stroke) t.setAttribute("stroke", stroke);
-      } catch {
-        /* ignore */
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function drawTrackedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  tracking: number,
+) {
+  const chars = text.split("");
+  let total = 0;
+  const widths: number[] = [];
+  for (const ch of chars) {
+    const w = ctx.measureText(ch).width;
+    widths.push(w);
+    total += w;
+  }
+  total += tracking * Math.max(0, chars.length - 1);
+  let cx = x - total / 2;
+  for (let i = 0; i < chars.length; i++) {
+    ctx.fillText(chars[i], cx, y);
+    cx += widths[i] + tracking;
+  }
+}
+
+function drawCircleBadge(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  outerR: number,
+  img: HTMLImageElement | null,
+) {
+  // Outer gold ring
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(201,168,76,0.75)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Inner clip circle
+  const innerR = outerR - 8;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+  ctx.clip();
+  if (img) {
+    // object-contain inside circle
+    const max = innerR * 2 * 0.9;
+    const scale = Math.min(max / img.width, max / img.height);
+    const dw = img.width * scale;
+    const dh = img.height * scale;
+    ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+  }
+  ctx.restore();
+}
+
+async function renderElegantPng(match: ResolvedMatch, home?: ReturnType<typeof getTeam>, away?: ReturnType<typeof getTeam>): Promise<string> {
+  const W = 720;
+  const H = 520;
+  const scale = 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = W * scale;
+  canvas.height = H * scale;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas no disponible");
+  ctx.scale(scale, scale);
+
+  // Background gradient
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, "#f7f5f0");
+  bg.addColorStop(0.35, "#ffffff");
+  bg.addColorStop(0.7, "#f3efe6");
+  bg.addColorStop(1, "#ebe6dc");
+  ctx.fillStyle = bg;
+  roundRect(ctx, 0, 0, W, H, 24);
+  ctx.fill();
+
+  // Outer border
+  ctx.strokeStyle = "rgba(201,168,76,0.45)";
+  ctx.lineWidth = 1.5;
+  roundRect(ctx, 1, 1, W - 2, H - 2, 24);
+  ctx.stroke();
+
+  // Inner frames
+  ctx.strokeStyle = "rgba(201,168,76,0.5)";
+  ctx.lineWidth = 1;
+  roundRect(ctx, 14, 14, W - 28, H - 28, 16);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(201,168,76,0.25)";
+  roundRect(ctx, 22, 22, W - 44, H - 44, 12);
+  ctx.stroke();
+
+  const gold = "#c9a84c";
+  const dark = "#1a1a1a";
+  const muted = "#8a8478";
+
+  // Header icon + lines
+  const headerY = 56;
+  ctx.strokeStyle = "rgba(201,168,76,0.6)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 90, headerY);
+  ctx.lineTo(W / 2 - 28, headerY);
+  ctx.moveTo(W / 2 + 28, headerY);
+  ctx.lineTo(W / 2 + 90, headerY);
+  ctx.stroke();
+
+  // Simple ball icon
+  ctx.strokeStyle = gold;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(W / 2, headerY, 11, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(W / 2, headerY, 5, 11, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 11, headerY - 3);
+  ctx.lineTo(W / 2 + 11, headerY - 3);
+  ctx.moveTo(W / 2 - 11, headerY + 3);
+  ctx.lineTo(W / 2 + 11, headerY + 3);
+  ctx.stroke();
+
+  // PARTIDO
+  ctx.fillStyle = "#2a2a2a";
+  ctx.font = "600 12px system-ui, -apple-system, Segoe UI, sans-serif";
+  drawTrackedText(ctx, "PARTIDO", W / 2, headerY + 32, 4.2);
+
+  if (match.jornada) {
+    ctx.fillStyle = gold;
+    ctx.font = "500 11px system-ui, -apple-system, Segoe UI, sans-serif";
+    drawTrackedText(ctx, `JORNADA ${match.jornada}`, W / 2, headerY + 52, 2.4);
+  }
+
+  // Badges
+  const homeSrc = resolveBadgeSrc(match.homeId ?? home?.id, match.homeName, match.homeBadge ?? home?.badgeUrl);
+  const awaySrc = resolveBadgeSrc(match.awayId ?? away?.id, match.awayName, match.awayBadge ?? away?.badgeUrl);
+  const [homeData, awayData] = await Promise.all([
+    homeSrc ? urlToDataUrl(homeSrc) : Promise.resolve(null),
+    awaySrc ? urlToDataUrl(awaySrc) : Promise.resolve(null),
+  ]);
+  const [homeImg, awayImg] = await Promise.all([
+    homeData ? loadImage(homeData) : Promise.resolve(null),
+    awayData ? loadImage(awayData) : Promise.resolve(null),
+  ]);
+
+  const badgeY = 210;
+  const badgeR = 52;
+  drawCircleBadge(ctx, 140, badgeY, badgeR, homeImg);
+  drawCircleBadge(ctx, W - 140, badgeY, badgeR, awayImg);
+
+  // Score
+  const scoreText = `${match.homeScore}  –  ${match.awayScore}`;
+  ctx.fillStyle = dark;
+  ctx.font = "700 64px system-ui, -apple-system, Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  // Draw with gold dash emphasis
+  const homeScoreStr = String(match.homeScore ?? 0);
+  const awayScoreStr = String(match.awayScore ?? 0);
+  const homeW = ctx.measureText(homeScoreStr).width;
+  ctx.font = "300 40px system-ui, -apple-system, Segoe UI, sans-serif";
+  const dashW = ctx.measureText("–").width;
+  ctx.font = "700 64px system-ui, -apple-system, Segoe UI, sans-serif";
+  const awayW = ctx.measureText(awayScoreStr).width;
+  const gap = 16;
+  const totalScoreW = homeW + gap + dashW + gap + awayW;
+  let sx = W / 2 - totalScoreW / 2;
+  ctx.fillStyle = dark;
+  ctx.textAlign = "left";
+  ctx.fillText(homeScoreStr, sx, badgeY);
+  sx += homeW + gap;
+  ctx.fillStyle = gold;
+  ctx.font = "300 40px system-ui, -apple-system, Segoe UI, sans-serif";
+  ctx.fillText("–", sx, badgeY);
+  sx += dashW + gap;
+  ctx.fillStyle = dark;
+  ctx.font = "700 64px system-ui, -apple-system, Segoe UI, sans-serif";
+  ctx.fillText(awayScoreStr, sx, badgeY);
+
+  // Diamond separator under score
+  const dy = badgeY + 48;
+  ctx.fillStyle = gold;
+  ctx.save();
+  ctx.translate(W / 2, dy);
+  ctx.rotate(Math.PI / 4);
+  ctx.fillRect(-3, -3, 6, 6);
+  ctx.restore();
+  ctx.strokeStyle = "rgba(201,168,76,0.5)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 40, dy);
+  ctx.lineTo(W / 2 - 12, dy);
+  ctx.moveTo(W / 2 + 12, dy);
+  ctx.lineTo(W / 2 + 40, dy);
+  ctx.stroke();
+
+  // Team names
+  ctx.fillStyle = dark;
+  ctx.font = "600 12px system-ui, -apple-system, Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  const nameY = 290;
+  const wrapName = (name: string, maxW: number) => {
+    const upper = name.toUpperCase();
+    if (ctx.measureText(upper).width <= maxW) return [upper];
+    const words = upper.split(/\s+/);
+    const lines: string[] = [];
+    let line = "";
+    for (const w of words) {
+      const next = line ? `${line} ${w}` : w;
+      if (ctx.measureText(next).width > maxW && line) {
+        lines.push(line);
+        line = w;
+      } else {
+        line = next;
       }
     }
+    if (line) lines.push(line);
+    return lines.slice(0, 2);
+  };
+  const homeLines = wrapName(match.homeName, 200);
+  const awayLines = wrapName(match.awayName, 200);
+  homeLines.forEach((ln, i) => ctx.fillText(ln, 140, nameY + i * 16));
+  awayLines.forEach((ln, i) => ctx.fillText(ln, W - 140, nameY + i * 16));
+
+  // Set scores
+  let cursorY = 340;
+  if (match.setScores?.length) {
+    const sets = match.setScores.map((s) => `${s.home}-${s.away}`).join("  ·  ");
+    ctx.fillStyle = muted;
+    ctx.font = "400 12px system-ui, -apple-system, Segoe UI, sans-serif";
+    ctx.fillText(sets, W / 2, cursorY);
+    cursorY += 28;
+  } else {
+    cursorY = 355;
   }
-}
 
-async function captureNodeToPng(node: HTMLElement): Promise<string> {
-  const html2canvas = await loadHtml2Canvas();
-  const width = Math.ceil(node.offsetWidth);
-  const height = Math.ceil(node.offsetHeight);
+  // FT
+  ctx.strokeStyle = "rgba(201,168,76,0.5)";
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 70, cursorY + 8);
+  ctx.lineTo(W / 2 - 28, cursorY + 8);
+  ctx.moveTo(W / 2 + 28, cursorY + 8);
+  ctx.lineTo(W / 2 + 70, cursorY + 8);
+  ctx.stroke();
+  ctx.fillStyle = gold;
+  ctx.font = "600 14px system-ui, -apple-system, Segoe UI, sans-serif";
+  drawTrackedText(ctx, "FT", W / 2, cursorY + 12, 3);
 
-  // Work on a clone so we never flash the live UI
-  const clone = node.cloneNode(true) as HTMLElement;
-  clone.style.width = `${width}px`;
-  clone.style.height = `${height}px`;
-  clone.style.margin = "0";
-  clone.style.transform = "none";
+  ctx.font = "500 11px system-ui, -apple-system, Segoe UI, sans-serif";
+  drawTrackedText(ctx, "TIEMPO COMPLETO", W / 2, cursorY + 34, 3.2);
 
-  const host = document.createElement("div");
-  host.setAttribute("aria-hidden", "true");
-  host.style.cssText =
-    "position:fixed;left:-10000px;top:0;width:" +
-    width +
-    "px;pointer-events:none;opacity:0;z-index:-1;";
-  host.appendChild(clone);
-  document.body.appendChild(host);
-
-  try {
-    // Inline RGB-resolved styles (avoids oklab from Tailwind v4)
-    deepInline(node, clone);
-
-    // Embed badges as data URLs on the clone
-    const imgs = Array.from(clone.querySelectorAll("img"));
-    await Promise.all(
-      imgs.map(async (img) => {
-        const src = img.getAttribute("src") || "";
-        if (!src) return;
-        try {
-          const data = await urlToDataUrl(src);
-          img.setAttribute("src", data);
-          img.removeAttribute("srcset");
-        } catch {
-          /* keep */
-        }
-      }),
-    );
-
-    await Promise.all(
-      imgs.map(
-        (img) =>
-          img.decode?.().catch(() => undefined) ??
-          new Promise<void>((r) => {
-            if (img.complete) r();
-            else {
-              img.onload = () => r();
-              img.onerror = () => r();
-            }
-          }),
-      ),
-    );
-
-    const canvas = await html2canvas(clone, {
-      scale: 2,
-      useCORS: true,
-      allowTaint: false,
-      backgroundColor: "#f7f5f0",
-      logging: false,
-      imageTimeout: 15000,
-      width,
-      height,
-      windowWidth: width,
-      windowHeight: height,
-      onclone: (clonedDoc: Document) => {
-        // Strip stylesheets that contain oklab/oklch (Tailwind v4)
-        clonedDoc.querySelectorAll('link[rel="stylesheet"], style').forEach((el) => el.remove());
-      },
-    });
-    return canvas.toDataURL("image/png");
-  } finally {
-    host.remove();
+  // Venue
+  if (match.venue) {
+    ctx.fillStyle = muted;
+    ctx.font = "400 11px system-ui, -apple-system, Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(match.venue, W / 2, H - 36);
   }
+
+  // silence unused
+  void scoreText;
+
+  return canvas.toDataURL("image/png");
 }
 
 function ElegantScoreboard({
@@ -432,7 +483,6 @@ function ElegantScoreboard({
   home?: ReturnType<typeof getTeam>;
   away?: ReturnType<typeof getTeam>;
 }) {
-  const cardRef = useRef<HTMLElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const session = useQuery({
@@ -443,11 +493,11 @@ function ElegantScoreboard({
   const isAdmin = Boolean(session.data?.ok && session.data.scope === "all");
 
   const onDownload = async () => {
-    if (!cardRef.current || busy) return;
+    if (busy) return;
     setBusy(true);
     setErr("");
     try {
-      const dataUrl = await captureNodeToPng(cardRef.current);
+      const dataUrl = await renderElegantPng(match, home, away);
       const a = document.createElement("a");
       const safe = `${match.homeShort}-${match.awayShort}-${match.id}`
         .replace(/[^a-zA-Z0-9-_]+/g, "-")
@@ -468,7 +518,6 @@ function ElegantScoreboard({
   return (
     <div className="space-y-2">
       <section
-        ref={cardRef}
         className="relative overflow-hidden rounded-2xl border border-[#c9a84c]/40 shadow-[0_8px_32px_rgba(0,0,0,0.12)]"
         style={{
           background:
@@ -579,7 +628,7 @@ function ElegantScoreboard({
             {busy ? "Generando…" : "Descargar foto"}
           </button>
           {err ? <p className="max-w-xs text-right text-xs text-loss">{err}</p> : null}
-          <p className="text-[10px] text-muted">Solo visible para administrador · PNG del recuadro tal cual</p>
+          <p className="text-[10px] text-muted">Solo visible para administrador · PNG del recuadro</p>
         </div>
       ) : null}
     </div>
