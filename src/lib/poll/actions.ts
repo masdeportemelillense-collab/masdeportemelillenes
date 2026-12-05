@@ -2,12 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { matchById } from "@/data/matches";
 import type { PollChoice } from "./store.server";
 
-function clientIp(): string {
+async function clientIp(): Promise<string> {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { getRequest } = require("@tanstack/react-start/server") as {
-      getRequest: () => Request;
-    };
+    const { getRequest } = await import("@tanstack/react-start/server");
     const req = getRequest();
     const h = req.headers;
     const xf = h.get("x-forwarded-for")?.split(",")[0]?.trim();
@@ -19,8 +16,7 @@ function clientIp(): string {
   }
 }
 
-function isClosed(kickoffIso: string, status?: string): boolean {
-  if (status === "live" || status === "finished" || status === "suspended") return true;
+function isClosed(kickoffIso: string): boolean {
   const t = new Date(kickoffIso).getTime();
   if (Number.isNaN(t)) return true;
   // Cierra 1 minuto antes del inicio
@@ -58,9 +54,8 @@ export const getMatchPoll = createServerFn({ method: "GET" })
     const match = matchById[matchId];
     const { getMatchPoll: load, hashIp } = await import("./store.server");
     const poll = await load(matchId);
-    const ipHash = hashIp(clientIp());
-    const closed = match ? isClosed(match.kickoff, undefined) : true;
-    // Also treat as closed if kickoff already passed relative to now even without status
+    const ipHash = hashIp(await clientIp());
+    const closed = match ? isClosed(match.kickoff) : true;
     return toView(poll, ipHash, closed);
   });
 
@@ -77,14 +72,14 @@ export const voteMatchPoll = createServerFn({ method: "POST" })
     if (isClosed(match.kickoff)) {
       return { ok: false as const, error: "La encuesta ya está cerrada." };
     }
-    const { castVote, hashIp, getMatchPoll: load } = await import("./store.server");
-    const ipHash = hashIp(clientIp());
+    const { castVote, hashIp } = await import("./store.server");
+    const ipHash = hashIp(await clientIp());
     const result = await castVote(matchId, ipHash, choice);
     if (!result.ok) {
       return {
         ok: false as const,
         error: result.error,
-        poll: toView(result.poll, ipHash, false),
+        poll: toView(result.poll, ipHash, true),
       };
     }
     return {
@@ -92,9 +87,3 @@ export const voteMatchPoll = createServerFn({ method: "POST" })
       poll: toView(result.poll, ipHash, false),
     };
   });
-
-// Re-export load for typed unused avoidance
-void load;
-function load() {
-  return undefined;
-}
