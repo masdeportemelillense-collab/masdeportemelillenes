@@ -216,27 +216,173 @@ async function urlToDataUrl(src: string): Promise<string> {
   return blobToDataUrl(await res.blob());
 }
 
+const STYLE_PROPS = [
+  "color",
+  "backgroundColor",
+  "backgroundImage",
+  "backgroundSize",
+  "backgroundPosition",
+  "backgroundRepeat",
+  "borderTopColor",
+  "borderRightColor",
+  "borderBottomColor",
+  "borderLeftColor",
+  "borderTopWidth",
+  "borderRightWidth",
+  "borderBottomWidth",
+  "borderLeftWidth",
+  "borderTopStyle",
+  "borderRightStyle",
+  "borderBottomStyle",
+  "borderLeftStyle",
+  "borderTopLeftRadius",
+  "borderTopRightRadius",
+  "borderBottomRightRadius",
+  "borderBottomLeftRadius",
+  "boxShadow",
+  "opacity",
+  "fontFamily",
+  "fontSize",
+  "fontWeight",
+  "fontStyle",
+  "letterSpacing",
+  "lineHeight",
+  "textAlign",
+  "textTransform",
+  "textDecoration",
+  "paddingTop",
+  "paddingRight",
+  "paddingBottom",
+  "paddingLeft",
+  "marginTop",
+  "marginRight",
+  "marginBottom",
+  "marginLeft",
+  "display",
+  "flexDirection",
+  "flexWrap",
+  "justifyContent",
+  "alignItems",
+  "alignSelf",
+  "gap",
+  "rowGap",
+  "columnGap",
+  "width",
+  "height",
+  "minWidth",
+  "minHeight",
+  "maxWidth",
+  "maxHeight",
+  "position",
+  "top",
+  "right",
+  "bottom",
+  "left",
+  "zIndex",
+  "overflow",
+  "overflowX",
+  "overflowY",
+  "transform",
+  "gridTemplateColumns",
+  "gridTemplateRows",
+  "gridColumn",
+  "gridRow",
+  "objectFit",
+  "objectPosition",
+  "whiteSpace",
+  "wordBreak",
+  "boxSizing",
+] as const;
+
+function sanitizeColorValue(value: string): string {
+  // Drop values html2canvas cannot parse; getComputedStyle usually already gives rgb()
+  if (/oklab|oklch|color-mix|lab\(|lch\(/i.test(value)) {
+    return "";
+  }
+  return value;
+}
+
+function inlineComputedStyles(source: HTMLElement, target: HTMLElement) {
+  const cs = window.getComputedStyle(source);
+  for (const prop of STYLE_PROPS) {
+    try {
+      const raw = cs.getPropertyValue(
+        prop.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`),
+      );
+      const value = sanitizeColorValue(raw || (cs as unknown as Record<string, string>)[prop] || "");
+      if (value) target.style.setProperty(
+        prop.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`),
+        value,
+      );
+    } catch {
+      /* ignore */
+    }
+  }
+  // Ensure layout size locked
+  target.style.boxSizing = "border-box";
+}
+
+function deepInline(source: HTMLElement, target: HTMLElement) {
+  inlineComputedStyles(source, target);
+  const sChildren = Array.from(source.children);
+  const tChildren = Array.from(target.children);
+  for (let i = 0; i < sChildren.length && i < tChildren.length; i++) {
+    const s = sChildren[i];
+    const t = tChildren[i];
+    if (s instanceof HTMLElement && t instanceof HTMLElement) {
+      deepInline(s, t);
+    } else if (s instanceof SVGElement && t instanceof SVGElement) {
+      // copy basic svg presentation
+      try {
+        const cs = window.getComputedStyle(s);
+        const fill = sanitizeColorValue(cs.fill);
+        const stroke = sanitizeColorValue(cs.stroke);
+        if (fill) t.setAttribute("fill", fill);
+        if (stroke) t.setAttribute("stroke", stroke);
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+}
+
 async function captureNodeToPng(node: HTMLElement): Promise<string> {
   const html2canvas = await loadHtml2Canvas();
+  const width = Math.ceil(node.offsetWidth);
+  const height = Math.ceil(node.offsetHeight);
 
-  const imgs = Array.from(node.querySelectorAll("img"));
-  const backups = imgs.map((img) => ({
-    img,
-    src: img.getAttribute("src"),
-    srcset: img.getAttribute("srcset"),
-  }));
+  // Work on a clone so we never flash the live UI
+  const clone = node.cloneNode(true) as HTMLElement;
+  clone.style.width = `${width}px`;
+  clone.style.height = `${height}px`;
+  clone.style.margin = "0";
+  clone.style.transform = "none";
+
+  const host = document.createElement("div");
+  host.setAttribute("aria-hidden", "true");
+  host.style.cssText =
+    "position:fixed;left:-10000px;top:0;width:" +
+    width +
+    "px;pointer-events:none;opacity:0;z-index:-1;";
+  host.appendChild(clone);
+  document.body.appendChild(host);
 
   try {
+    // Inline RGB-resolved styles (avoids oklab from Tailwind v4)
+    deepInline(node, clone);
+
+    // Embed badges as data URLs on the clone
+    const imgs = Array.from(clone.querySelectorAll("img"));
     await Promise.all(
       imgs.map(async (img) => {
-        const src = img.currentSrc || img.getAttribute("src") || "";
+        const src = img.getAttribute("src") || "";
         if (!src) return;
         try {
           const data = await urlToDataUrl(src);
           img.setAttribute("src", data);
           img.removeAttribute("srcset");
         } catch {
-          /* keep original */
+          /* keep */
         }
       }),
     );
@@ -255,22 +401,25 @@ async function captureNodeToPng(node: HTMLElement): Promise<string> {
       ),
     );
 
-    const canvas = await html2canvas(node, {
+    const canvas = await html2canvas(clone, {
       scale: 2,
       useCORS: true,
       allowTaint: false,
       backgroundColor: "#f7f5f0",
       logging: false,
       imageTimeout: 15000,
+      width,
+      height,
+      windowWidth: width,
+      windowHeight: height,
+      onclone: (clonedDoc: Document) => {
+        // Strip stylesheets that contain oklab/oklch (Tailwind v4)
+        clonedDoc.querySelectorAll('link[rel="stylesheet"], style').forEach((el) => el.remove());
+      },
     });
     return canvas.toDataURL("image/png");
   } finally {
-    for (const b of backups) {
-      if (b.src != null) b.img.setAttribute("src", b.src);
-      else b.img.removeAttribute("src");
-      if (b.srcset != null) b.img.setAttribute("srcset", b.srcset);
-      else b.img.removeAttribute("srcset");
-    }
+    host.remove();
   }
 }
 
