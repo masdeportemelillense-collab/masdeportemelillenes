@@ -352,17 +352,37 @@ function VolleyBoard({
       <div className="flex flex-wrap items-center justify-center gap-4">
         <div className="flex flex-col items-center gap-1">
           <p className="max-w-[8rem] truncate text-xs text-muted">{homeName}</p>
-          <div className="flex gap-1">
+          <div className="flex flex-wrap justify-center gap-1">
             <button type="button" disabled={disabled || pointHome <= 0} onClick={() => push("home", -1)} className="h-10 min-w-10 rounded-md bg-surface-2 text-sm">−1</button>
-            <button type="button" disabled={disabled} onClick={() => push("home", 1)} className="h-10 min-w-10 rounded-md bg-accent text-sm font-medium text-bg">+1</button>
+            {[1, 3, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                disabled={disabled}
+                onClick={() => push("home", n)}
+                className="h-10 min-w-10 rounded-md bg-accent text-sm font-medium text-bg disabled:opacity-40"
+              >
+                +{n}
+              </button>
+            ))}
           </div>
         </div>
         <p className="font-display text-4xl tabular-nums text-live">{pointHome}<span className="mx-1 text-muted">–</span>{pointAway}</p>
         <div className="flex flex-col items-center gap-1">
           <p className="max-w-[8rem] truncate text-xs text-muted">{awayName}</p>
-          <div className="flex gap-1">
+          <div className="flex flex-wrap justify-center gap-1">
             <button type="button" disabled={disabled || pointAway <= 0} onClick={() => push("away", -1)} className="h-10 min-w-10 rounded-md bg-surface-2 text-sm">−1</button>
-            <button type="button" disabled={disabled} onClick={() => push("away", 1)} className="h-10 min-w-10 rounded-md bg-accent text-sm font-medium text-bg">+1</button>
+            {[1, 3, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                disabled={disabled}
+                onClick={() => push("away", n)}
+                className="h-10 min-w-10 rounded-md bg-accent text-sm font-medium text-bg disabled:opacity-40"
+              >
+                +{n}
+              </button>
+            ))}
           </div>
         </div>
       </div>
@@ -371,7 +391,7 @@ function VolleyBoard({
         <button type="button" disabled={disabled || sets.length === 0} onClick={undoSet} className="h-9 rounded-md px-3 text-xs text-muted">Deshacer set</button>
       </div>
       {sets.length ? (
-        <p className="text-center text-xs text-muted">Sets cerrados: {sets.map((s) => `${s.home}-${s.away}`).join(" · ")}</p>
+        <p className="text-center text-xs text-muted">Sets cerrados: {sets.map((s) => `${s.home}-{s.away}`).join(" · ")}</p>
       ) : null}
     </div>
   );
