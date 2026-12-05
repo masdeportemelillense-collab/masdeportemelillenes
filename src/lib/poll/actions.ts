@@ -16,11 +16,18 @@ async function clientIp(): Promise<string> {
   }
 }
 
-function isClosed(kickoffIso: string): boolean {
-  const t = new Date(kickoffIso).getTime();
-  if (Number.isNaN(t)) return true;
-  // Cierra 1 minuto antes del inicio
-  return Date.now() >= t - 60_000;
+/** Solo se cierra cuando el partido está finalizado. */
+async function isMatchFinished(matchId: string, clientStatus?: string): Promise<boolean> {
+  if (clientStatus === "finished") return true;
+  try {
+    const { listOverrides } = await import("@/lib/admin/store.server");
+    const rows = await listOverrides();
+    const ov = rows.find((r) => r.matchId === matchId);
+    if (ov?.status === "finished") return true;
+  } catch {
+    /* ignore */
+  }
+  return false;
 }
 
 export type PollView = {
@@ -48,29 +55,29 @@ function toView(
 }
 
 export const getMatchPoll = createServerFn({ method: "GET" })
-  .inputValidator((d: { matchId: string }) => d)
+  .inputValidator((d: { matchId: string; status?: string }) => d)
   .handler(async ({ data }): Promise<PollView> => {
     const matchId = String(data.matchId || "");
-    const match = matchById[matchId];
     const { getMatchPoll: load, hashIp } = await import("./store.server");
     const poll = await load(matchId);
     const ipHash = hashIp(await clientIp());
-    const closed = match ? isClosed(match.kickoff) : true;
+    const closed = await isMatchFinished(matchId, data.status);
     return toView(poll, ipHash, closed);
   });
 
 export const voteMatchPoll = createServerFn({ method: "POST" })
-  .inputValidator((d: { matchId: string; choice: PollChoice }) => d)
+  .inputValidator((d: { matchId: string; choice: PollChoice; status?: string }) => d)
   .handler(async ({ data }) => {
     const matchId = String(data.matchId || "");
     const choice = data.choice;
     if (choice !== "home" && choice !== "draw" && choice !== "away") {
       return { ok: false as const, error: "Opción no válida." };
     }
-    const match = matchById[matchId];
-    if (!match) return { ok: false as const, error: "Partido no encontrado." };
-    if (isClosed(match.kickoff)) {
-      return { ok: false as const, error: "La encuesta ya está cerrada." };
+    if (!matchById[matchId] && !(await isMatchFinished(matchId, data.status))) {
+      // still allow if match exists only via feed/override
+    }
+    if (await isMatchFinished(matchId, data.status)) {
+      return { ok: false as const, error: "La encuesta ya está cerrada (partido finalizado)." };
     }
     const { castVote, hashIp } = await import("./store.server");
     const ipHash = hashIp(await clientIp());
@@ -79,7 +86,7 @@ export const voteMatchPoll = createServerFn({ method: "POST" })
       return {
         ok: false as const,
         error: result.error,
-        poll: toView(result.poll, ipHash, true),
+        poll: toView(result.poll, ipHash, false),
       };
     }
     return {
