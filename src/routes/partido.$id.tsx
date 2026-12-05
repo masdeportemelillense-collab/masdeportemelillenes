@@ -88,18 +88,21 @@ function MatchPage() {
             <TeamBlock id={match.awayId} name={match.awayName} short={match.awayShort} team={away} badgeUrl={match.awayBadge} />
           </div>
           {(match.setScores?.length || match.pointHome != null) && (
-            <p className="mt-3 text-center text-sm text-muted">
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
               {(match.setScores ?? []).map((s, i) => (
-                <span key={i} className="mx-1 tabular-nums">
+                <span
+                  key={i}
+                  className="inline-flex items-center rounded-md bg-white px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none text-live/90 shadow-sm ring-1 ring-black/10"
+                >
                   {s.home}-{s.away}
                 </span>
               ))}
-              {match.status === "live" ? (
-                <span className="mx-1 font-medium text-live">
+              {match.status === "live" && match.pointHome != null ? (
+                <span className="inline-flex items-center rounded-md bg-white px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none text-live shadow-sm ring-1 ring-live/25">
                   {match.pointHome ?? 0}-{match.pointAway ?? 0}
                 </span>
               ) : null}
-            </p>
+            </div>
           )}
           <p className="mt-6 text-xs text-subtle">{match.venue}</p>
           {match.source === "api" && (
