@@ -103,6 +103,28 @@ export function formatDay(iso: string): string {
   });
 }
 
+/** Marcador parcial de set: recuadro blanco chico, números en rojo (estilo directo). */
+function SetScoreChip({
+  label,
+  live = false,
+}: {
+  label: string;
+  live?: boolean;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none shadow-sm",
+        live
+          ? "bg-white text-live ring-1 ring-live/25"
+          : "bg-white text-live/90 ring-1 ring-black/10",
+      )}
+    >
+      {label}
+    </span>
+  );
+}
+
 export function MatchCard({
   match,
   highlightId,
@@ -166,14 +188,14 @@ export function MatchCard({
         <Side id={match.awayId} name={match.awayName} short={match.awayShort} align="right" badgeUrl={match.awayBadge} />
       </div>
       {hasSets ? (
-        <p className="mt-2 text-center text-[11px] leading-tight text-muted tabular-nums">
-          {(match.setScores ?? []).map((s) => `${s.home}-${s.away}`).join(" · ")}
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+          {(match.setScores ?? []).map((s, i) => (
+            <SetScoreChip key={i} label={`${s.home}-${s.away}`} />
+          ))}
           {match.status === "live" && match.pointHome != null ? (
-            <span className="font-medium text-live">
-              {match.setScores?.length ? " · " : ""}{match.pointHome ?? 0}-{match.pointAway ?? 0}
-            </span>
+            <SetScoreChip label={`${match.pointHome ?? 0}-${match.pointAway ?? 0}`} live />
           ) : null}
-        </p>
+        </div>
       ) : null}
       <p className="mt-3 text-xs leading-snug text-subtle [overflow-wrap:anywhere]">{match.venue}</p>
     </Link>
