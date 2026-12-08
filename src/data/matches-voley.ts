@@ -103,4 +103,26 @@ export const voleyMatches: Match[] = [
     home: "Aguere Ciudad de La Laguna|AGU",
     away: "cv-melilla-f",
   }),
+
+  // === CEV CHALLENGE CUP · 1/16 de final ===
+  m({
+    id: "cvm-cc-16-ida",
+    league: "cev-challenge-cup",
+    sport: "voleibol",
+    at: "2026-12-09T19:00:00+00:00",
+    venue: "Palacio de los Deportes Quico Cabrera (Santa Cruz de Tenerife)",
+    jornada: 16,
+    home: "CD Cisneros La Laguna|CIS",
+    away: "cv-melilla-m",
+  }),
+  m({
+    id: "cvm-cc-16-vuelta",
+    league: "cev-challenge-cup",
+    sport: "voleibol",
+    at: "2027-01-06T14:00:00+01:00",
+    venue: IMB,
+    jornada: 16,
+    home: "cv-melilla-m",
+    away: "CD Cisneros La Laguna|CIS",
+  }),
 ];
