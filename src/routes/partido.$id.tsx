@@ -1,6 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { AdminBadgeEditor } from "@/components/admin-badge";
 import { Crest, OpponentMark } from "@/components/crest";
+import { FebMatchStatsPanel } from "@/components/feb-match-stats";
 import { Group9Board } from "@/components/group9-board";
 import { MatchComments } from "@/components/match-comments";
 import { MatchPoll } from "@/components/match-poll";
@@ -42,6 +43,9 @@ function MatchPage() {
   const away = match.awayId ? getTeam(match.awayId) : undefined;
 
   const useElegant = match.status === "finished";
+  const isMelillaBasket =
+    match.sport === "baloncesto" &&
+    (match.homeId === "melilla-baloncesto" || match.awayId === "melilla-baloncesto");
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -110,6 +114,8 @@ function MatchPage() {
           )}
         </section>
       )}
+
+      {isMelillaBasket ? <FebMatchStatsPanel matchId={match.id} /> : null}
 
       <MatchPoll
         matchId={match.id}
