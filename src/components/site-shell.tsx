@@ -55,6 +55,8 @@ export function SiteShell({ children }: { children: ReactNode }) {
             <Link to="/admin" className="text-muted/80 underline-offset-2 hover:text-accent hover:underline">Admin</Link>
             {" · "}
             <Link to="/superporra" className="text-muted/60 underline-offset-2 hover:text-accent hover:underline">Superporra</Link>
+            {" · "}
+            <Link to="/tv" className="text-muted/60 underline-offset-2 hover:text-accent hover:underline">Más TV</Link>
           </p>
         </div>
       </footer>
@@ -109,6 +111,7 @@ function Header() {
           <Link to="/" className={navClass(pathname === "/")}>Inicio</Link>
           <Link to="/blog" className={navClass(pathname.startsWith("/blog"))}>Blog</Link>
           <Link to="/porra" className={navClass(pathname === "/porra")}>Porra</Link>
+          <Link to="/tv" className={navClass(pathname === "/tv")}>TV</Link>
           {SPORTS.map((s) => (<Link key={s.id} to="/deporte/$sport" params={{ sport: s.id }} className={navClass(pathname === `/deporte/${s.id}`)}><SportMark sport={s.id} />{s.label}</Link>))}
         </nav>
         <div className="relative ml-auto w-[8.5rem] sm:w-full sm:max-w-xs">
@@ -129,6 +132,7 @@ function Header() {
           <Link to="/" onClick={() => setOpen(false)} className={cn("mb-1 flex h-11 items-center rounded-md px-3 text-sm", pathname === "/" ? "bg-accent/15 text-accent" : "text-fg")}>Inicio</Link>
           <Link to="/blog" onClick={() => setOpen(false)} className={cn("mb-1 flex h-11 items-center rounded-md px-3 text-sm", pathname.startsWith("/blog") ? "bg-accent/15 text-accent" : "text-fg")}>Blog</Link>
           <Link to="/porra" onClick={() => setOpen(false)} className={cn("mb-1 flex h-11 items-center rounded-md px-3 text-sm", pathname === "/porra" ? "bg-accent/15 text-accent" : "text-fg")}>Porra</Link>
+          <Link to="/tv" onClick={() => setOpen(false)} className={cn("mb-1 flex h-11 items-center rounded-md px-3 text-sm", pathname === "/tv" ? "bg-accent/15 text-accent" : "text-fg")}>Más TV</Link>
           {SPORTS.map((s) => (<Link key={s.id} to="/deporte/$sport" params={{ sport: s.id }} onClick={() => setOpen(false)} className={cn("flex h-11 items-center gap-2 rounded-md px-3 text-sm", pathname === `/deporte/${s.id}` ? "bg-accent/15 text-accent" : "text-fg")}><SportMark sport={s.id} />{s.label}</Link>))}
         </nav>
       )}
