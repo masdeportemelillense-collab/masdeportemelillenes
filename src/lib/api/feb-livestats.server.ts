@@ -1,0 +1,243 @@
+/** LiveStats FEB (intrafeb) — box score, team stats, quarters for Melilla Baloncesto. */
+
+const UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+const TOKEN_URL = "https://baloncestoenvivo.feb.es/";
+const API = "https://intrafeb.feb.es/LiveStats.API/api/v1";
+
+/** Our match id → FEB LiveStats game id (Segunda FEB 2026-27 Grupo A). */
+export const MELB_FEB_GAME: Record<string, number> = {
+  "melb-j1": 2536118,
+  "melb-j2": 2536125,
+  "melb-j3": 2536133,
+  "melb-j4": 2536138,
+  "melb-j5": 2536148,
+  "melb-j6": 2536151,
+  "melb-j7": 2536163,
+  "melb-j8": 2536164,
+  "melb-j9": 2536177,
+  "melb-j10": 2536179,
+  "melb-j11": 2536190,
+  "melb-j12": 2536203,
+  "melb-j13": 2536209,
+  "melb-j14": 2536224,
+  "melb-j15": 2536239,
+  "melb-j16": 2536254,
+  "melb-j17": 2536270,
+  "melb-j18": 2536285,
+};
+
+export type FebQuarter = { n: string; home: number; away: number };
+export type FebTeamTotals = {
+  id: string;
+  name: string;
+  logo?: string;
+  pts: number;
+  fgm: number;
+  fga: number;
+  fgp: string;
+  p2m: number;
+  p2a: number;
+  p2p: string;
+  p3m: number;
+  p3a: number;
+  p3p: string;
+  p1m: number;
+  p1a: number;
+  p1p: string;
+  ro: number;
+  rd: number;
+  rt: number;
+  assist: number;
+  st: number;
+  to: number;
+  bs: number;
+  pf: number;
+  val: number | null;
+};
+export type FebPlayer = {
+  id: string;
+  no: string;
+  name: string;
+  min: string;
+  pts: number;
+  p2m: number;
+  p2a: number;
+  p3m: number;
+  p3a: number;
+  p1m: number;
+  p1a: number;
+  ro: number;
+  rd: number;
+  rt: number;
+  assist: number;
+  st: number;
+  to: number;
+  bs: number;
+  pf: number;
+  val: number;
+  pllss: number;
+};
+export type FebMatchStats = {
+  gameId: number;
+  statusText: string;
+  starttime: string;
+  venue: string;
+  referees: string[];
+  quarters: FebQuarter[];
+  home: FebTeamTotals;
+  away: FebTeamTotals;
+  homePlayers: FebPlayer[];
+  awayPlayers: FebPlayer[];
+  source: "feb-livestats";
+};
+
+let tokenCache: { token: string; exp: number } | null = null;
+
+async function getToken(): Promise<string> {
+  const now = Date.now();
+  if (tokenCache && tokenCache.exp > now + 60_000) return tokenCache.token;
+  const res = await fetch(TOKEN_URL, {
+    headers: { "user-agent": UA, accept: "text/html" },
+  });
+  if (!res.ok) throw new Error(`feb token page ${res.status}`);
+  const html = await res.text();
+  const m = html.match(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/);
+  if (!m) throw new Error("feb token not found");
+  const token = m[0];
+  // JWT exp is typically 24h; refresh earlier
+  tokenCache = { token, exp: now + 20 * 60 * 60 * 1000 };
+  return token;
+}
+
+async function livestats(path: string): Promise<any> {
+  const token = await getToken();
+  const res = await fetch(`${API}/${path}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/json",
+      Origin: "https://baloncestoenvivo.feb.es",
+      Referer: "https://baloncestoenvivo.feb.es/",
+      "user-agent": UA,
+    },
+  });
+  if (!res.ok) throw new Error(`livestats ${path} ${res.status}`);
+  return res.json();
+}
+
+function num(v: unknown): number {
+  if (v == null || v === "") return 0;
+  const n = Number(String(v).replace(",", "."));
+  return Number.isFinite(n) ? n : 0;
+}
+
+function teamTotals(t: any): FebTeamTotals {
+  return {
+    id: String(t.id ?? ""),
+    name: String(t.name ?? ""),
+    logo: t.logo || undefined,
+    pts: num(t.pts),
+    fgm: num(t.fgm),
+    fga: num(t.fga),
+    fgp: String(t.fgp ?? "0"),
+    p2m: num(t.p2m),
+    p2a: num(t.p2a),
+    p2p: String(t.p2p ?? "0"),
+    p3m: num(t.p3m),
+    p3a: num(t.p3a),
+    p3p: String(t.p3p ?? "0"),
+    p1m: num(t.p1m),
+    p1a: num(t.p1a),
+    p1p: String(t.p1p ?? "0"),
+    ro: num(t.ro),
+    rd: num(t.rd),
+    rt: num(t.rt),
+    assist: num(t.assist),
+    st: num(t.st),
+    to: num(t.to),
+    bs: num(t.bs),
+    pf: num(t.pf ?? t.fouls),
+    val: t.val != null && t.val !== "" ? num(t.val) : null,
+  };
+}
+
+function playerOf(p: any): FebPlayer {
+  return {
+    id: String(p.id ?? ""),
+    no: String(p.no ?? ""),
+    name: String(p.name ?? ""),
+    min: String(p.minFormatted ?? p.min ?? ""),
+    pts: num(p.pts),
+    p2m: num(p.p2m),
+    p2a: num(p.p2a),
+    p3m: num(p.p3m),
+    p3a: num(p.p3a),
+    p1m: num(p.p1m),
+    p1a: num(p.p1a),
+    ro: num(p.ro),
+    rd: num(p.rd),
+    rt: num(p.rt ?? p.reb),
+    assist: num(p.assist),
+    st: num(p.st),
+    to: num(p.to),
+    bs: num(p.bs),
+    pf: num(p.pf),
+    val: num(p.val),
+    pllss: num(p.pllss),
+  };
+}
+
+export async function fetchFebMatchStats(gameId: number): Promise<FebMatchStats | null> {
+  try {
+    const [teamPayload, boxPayload] = await Promise.all([
+      livestats(`TeamStats/${gameId}`),
+      livestats(`BoxScore/${gameId}`),
+    ]);
+    const header = teamPayload?.HEADER ?? boxPayload?.HEADER;
+    if (!header) return null;
+
+    const qRaw = header.QUARTERS?.QUARTER ?? [];
+    const quarters: FebQuarter[] = (Array.isArray(qRaw) ? qRaw : []).map((q: any) => ({
+      n: String(q.n ?? ""),
+      home: num(q.scoreA),
+      away: num(q.scoreB),
+    }));
+
+    const tsTeams = teamPayload?.TEAMSTATS?.TEAM ?? [];
+    const boxTeams = boxPayload?.BOXSCORE?.TEAM ?? [];
+
+    const homeTotal =
+      (boxTeams[0]?.TOTAL && teamTotals(boxTeams[0].TOTAL)) ||
+      (tsTeams[0] && teamTotals(tsTeams[0]));
+    const awayTotal =
+      (boxTeams[1]?.TOTAL && teamTotals(boxTeams[1].TOTAL)) ||
+      (tsTeams[1] && teamTotals(tsTeams[1]));
+    if (!homeTotal || !awayTotal) return null;
+
+    const homePlayers = (boxTeams[0]?.PLAYER ?? []).map(playerOf);
+    const awayPlayers = (boxTeams[1]?.PLAYER ?? []).map(playerOf);
+
+    const refs = [header.referee1, header.referee2, header.referee3].filter(Boolean).map(String);
+
+    return {
+      gameId,
+      statusText: String(header.statusText ?? header.time ?? ""),
+      starttime: String(header.starttime ?? ""),
+      venue: String(header.field ?? header.place ?? ""),
+      referees: refs,
+      quarters,
+      home: homeTotal,
+      away: awayTotal,
+      homePlayers,
+      awayPlayers,
+      source: "feb-livestats",
+    };
+  } catch (err) {
+    console.error("[feb-livestats]", gameId, err);
+    return null;
+  }
+}
+
+export function febGameIdForMatch(matchId: string): number | undefined {
+  return MELB_FEB_GAME[matchId];
+}
