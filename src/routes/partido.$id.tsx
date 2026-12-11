@@ -22,6 +22,8 @@ export const Route = createFileRoute("/partido/$id")({
   component: MatchPage,
 });
 
+const FEB_STATS_TEAMS = new Set(["melilla-baloncesto", "enrique-soler", "la-salle-fem"]);
+
 function MatchPage() {
   const { id } = Route.useParams();
   const now = useNow();
@@ -43,9 +45,10 @@ function MatchPage() {
   const away = match.awayId ? getTeam(match.awayId) : undefined;
 
   const useElegant = match.status === "finished";
-  const isMelillaBasket =
+  const showFebStats =
     match.sport === "baloncesto" &&
-    (match.homeId === "melilla-baloncesto" || match.awayId === "melilla-baloncesto");
+    ((match.homeId && FEB_STATS_TEAMS.has(match.homeId)) ||
+      (match.awayId && FEB_STATS_TEAMS.has(match.awayId)));
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -115,7 +118,7 @@ function MatchPage() {
         </section>
       )}
 
-      {isMelillaBasket ? <FebMatchStatsPanel matchId={match.id} /> : null}
+      {showFebStats ? <FebMatchStatsPanel matchId={match.id} /> : null}
 
       <MatchPoll
         matchId={match.id}

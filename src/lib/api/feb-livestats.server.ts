@@ -1,12 +1,13 @@
-/** LiveStats FEB (intrafeb) — box score, team stats, quarters for Melilla Baloncesto. */
+/** LiveStats FEB (intrafeb) — box score, team stats, quarters for Melilla basket teams. */
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 const TOKEN_URL = "https://baloncestoenvivo.feb.es/";
 const API = "https://intrafeb.feb.es/LiveStats.API/api/v1";
 
-/** Our match id → FEB LiveStats game id (Segunda FEB 2026-27 Grupo A). */
-export const MELB_FEB_GAME: Record<string, number> = {
+/** Our match id → FEB LiveStats game id. */
+export const FEB_GAME_BY_MATCH: Record<string, number> = {
+  // Melilla Baloncesto · Segunda FEB Grupo A 2026-27
   "melb-j1": 2536118,
   "melb-j2": 2536125,
   "melb-j3": 2536133,
@@ -25,7 +26,35 @@ export const MELB_FEB_GAME: Record<string, number> = {
   "melb-j16": 2536254,
   "melb-j17": 2536270,
   "melb-j18": 2536285,
+
+  // Enrique Soler · Tercera FEB 2026-27
+  "soler-j2": 2536492,
+  "soler-j3": 2536494,
+  "soler-j4": 2536505,
+  "soler-j5": 2536509,
+  "soler-j6": 2536518,
+  "soler-j7": 2536524,
+  "soler-j8": 2536531,
+  "soler-j9": 2536539,
+  "soler-j10": 2536544,
+  "soler-j11": 2536554,
+  "soler-j12": 2536557,
+
+  // La Salle · LF Challenge 2026-27
+  "sallef-j1": 2524462,
+  "sallef-j2": 2524463,
+  "sallef-j3": 2524478,
+  "sallef-j4": 2524484,
+  "sallef-j5": 2524494,
+  "sallef-j6": 2524498,
+  "sallef-j7": 2524510,
+  "sallef-j8": 2524512,
+  "sallef-j9": 2524526,
+  "sallef-j10": 2524531,
 };
+
+/** @deprecated use FEB_GAME_BY_MATCH */
+export const MELB_FEB_GAME = FEB_GAME_BY_MATCH;
 
 export type FebQuarter = { n: string; home: number; away: number };
 export type FebTeamTotals = {
@@ -105,7 +134,6 @@ async function getToken(): Promise<string> {
   const m = html.match(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/);
   if (!m) throw new Error("feb token not found");
   const token = m[0];
-  // JWT exp is typically 24h; refresh earlier
   tokenCache = { token, exp: now + 20 * 60 * 60 * 1000 };
   return token;
 }
@@ -239,5 +267,5 @@ export async function fetchFebMatchStats(gameId: number): Promise<FebMatchStats 
 }
 
 export function febGameIdForMatch(matchId: string): number | undefined {
-  return MELB_FEB_GAME[matchId];
+  return FEB_GAME_BY_MATCH[matchId];
 }
