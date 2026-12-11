@@ -18,6 +18,7 @@ import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as DeporteSportRouteImport } from './routes/deporte.$sport'
 import { Route as EquipoSlugRouteImport } from './routes/equipo.$slug'
 import { Route as PartidoIdRouteImport } from './routes/partido.$id'
+import { Route as TvRouteImport } from './routes/tv'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -64,6 +65,11 @@ const PartidoIdRoute = PartidoIdRouteImport.update({
   path: '/partido/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TvRoute = TvRouteImport.update({
+  id: '/tv',
+  path: '/tv',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -75,6 +81,7 @@ export interface FileRoutesByFullPath {
   '/deporte/$sport': typeof DeporteSportRoute
   '/equipo/$slug': typeof EquipoSlugRoute
   '/partido/$id': typeof PartidoIdRoute
+  '/tv': typeof TvRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -86,6 +93,7 @@ export interface FileRoutesByTo {
   '/deporte/$sport': typeof DeporteSportRoute
   '/equipo/$slug': typeof EquipoSlugRoute
   '/partido/$id': typeof PartidoIdRoute
+  '/tv': typeof TvRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -98,13 +106,14 @@ export interface FileRoutesById {
   '/deporte/$sport': typeof DeporteSportRoute
   '/equipo/$slug': typeof EquipoSlugRoute
   '/partido/$id': typeof PartidoIdRoute
+  '/tv': typeof TvRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/porra' | '/superporra' | '/blog' | '/blog/$slug' | '/deporte/$sport' | '/equipo/$slug' | '/partido/$id'
+  fullPaths: '/' | '/admin' | '/porra' | '/superporra' | '/blog' | '/blog/$slug' | '/deporte/$sport' | '/equipo/$slug' | '/partido/$id' | '/tv'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/porra' | '/superporra' | '/blog' | '/blog/$slug' | '/deporte/$sport' | '/equipo/$slug' | '/partido/$id'
-  id: '__root__' | '/' | '/admin' | '/porra' | '/superporra' | '/blog' | '/blog/$slug' | '/deporte/$sport' | '/equipo/$slug' | '/partido/$id'
+  to: '/' | '/admin' | '/porra' | '/superporra' | '/blog' | '/blog/$slug' | '/deporte/$sport' | '/equipo/$slug' | '/partido/$id' | '/tv'
+  id: '__root__' | '/' | '/admin' | '/porra' | '/superporra' | '/blog' | '/blog/$slug' | '/deporte/$sport' | '/equipo/$slug' | '/partido/$id' | '/tv'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -117,6 +126,7 @@ export interface RootRouteChildren {
   DeporteSportRoute: typeof DeporteSportRoute
   EquipoSlugRoute: typeof EquipoSlugRoute
   PartidoIdRoute: typeof PartidoIdRoute
+  TvRoute: typeof TvRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -184,6 +194,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PartidoIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tv': {
+      id: '/tv'
+      path: '/tv'
+      fullPath: '/tv'
+      preLoaderRoute: typeof TvRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -197,6 +214,7 @@ const rootRouteChildren: RootRouteChildren = {
   DeporteSportRoute: DeporteSportRoute,
   EquipoSlugRoute: EquipoSlugRoute,
   PartidoIdRoute: PartidoIdRoute,
+  TvRoute: TvRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
