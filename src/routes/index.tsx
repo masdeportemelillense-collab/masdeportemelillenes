@@ -53,6 +53,9 @@ function Home() {
         </div>
       </section>
 
+      {live.filter(melilla).length > 0 && (<section><SectionHead title="En directo ahora" hint={`${live.filter(melilla).length} en juego`} /><div className="grid gap-3 md:grid-cols-2">{live.filter(melilla).map((m) => <MatchCard key={m.id} match={m} />)}</div></section>)}
+      {todayRest.length > 0 && (<section><SectionHead title="Hoy" hint="Hora de Madrid" /><div className="grid gap-3 md:grid-cols-2">{todayRest.map((m) => <MatchCard key={m.id} match={m} />)}</div></section>)}
+
       <Link to="/tv" className="block rounded-2xl bg-surface px-5 py-4 shadow-[var(--shadow-border)] transition-colors hover:bg-surface-2">
         <div className="flex items-start gap-4">
           <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent">
@@ -61,13 +64,11 @@ function Home() {
           <div className="min-w-0">
             <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-accent">Emisiones</p>
             <p className="mt-1 font-display text-3xl leading-none">Más TV Melillense</p>
-            <p className="mt-2 text-sm text-muted">Partidos y retransmisiones en directo o diferido. Dale al play y mira el vídeo en la web.</p>
+            <p className="mt-2 text-sm text-muted">Partidos y retransmisiones en directo o diferido. Dale al play y anima a tus equipos.</p>
           </div>
         </div>
       </Link>
 
-      {live.filter(melilla).length > 0 && (<section><SectionHead title="En directo ahora" hint={`${live.filter(melilla).length} en juego`} /><div className="grid gap-3 md:grid-cols-2">{live.filter(melilla).map((m) => <MatchCard key={m.id} match={m} />)}</div></section>)}
-      {todayRest.length > 0 && (<section><SectionHead title="Hoy" hint="Hora de Madrid" /><div className="grid gap-3 md:grid-cols-2">{todayRest.map((m) => <MatchCard key={m.id} match={m} />)}</div></section>)}
       {favs.length > 0 && (<section><SectionHead title="Tus equipos" /><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{favs.map((t) => (<Link key={t.id} to="/equipo/$slug" params={{ slug: t.id }} className="flex items-center gap-3 rounded-xl bg-surface p-3 shadow-[var(--shadow-border)] transition-colors duration-150 hover:bg-surface-2"><Crest team={t} size={36} /><span className="min-w-0"><span className="block truncate text-sm font-medium">{t.name}</span><span className="block truncate text-xs text-muted">{t.category}</span></span></Link>))}</div></section>)}
       <section><SectionHead title="Deportes" /><div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">{SPORTS.map((s) => { const count = teams.filter((t) => t.sport === s.id).length; return (<Link key={s.id} to="/deporte/$sport" params={{ sport: s.id }} className="group rounded-xl bg-surface p-4 shadow-[var(--shadow-border)] transition-colors duration-150 hover:bg-surface-2"><SportMark sport={s.id} className="size-5 text-accent" /><p className="mt-3 font-medium">{s.label}</p><p className="text-xs text-muted">{count} {count === 1 ? "equipo" : "equipos"}</p></Link>); })}</div></section>
       {restUpcoming.length > 0 && (<section><SectionHead title="Próximos partidos" /><div className="grid gap-3 md:grid-cols-2">{restUpcoming.map((m) => <MatchCard key={m.id} match={m} />)}</div></section>)}
