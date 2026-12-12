@@ -1,1 +1,1 @@
-export const DEPLOY_STAMP = "2026-12-12T01-feb-soler-salle";
+export const DEPLOY_STAMP = "2026-12-12T19-feb-live-score";

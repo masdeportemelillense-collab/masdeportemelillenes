@@ -56,6 +56,8 @@ export const FEB_GAME_BY_MATCH: Record<string, number> = {
 /** @deprecated use FEB_GAME_BY_MATCH */
 export const MELB_FEB_GAME = FEB_GAME_BY_MATCH;
 
+export type FebMatchStatus = "scheduled" | "live" | "finished";
+
 export type FebQuarter = { n: string; home: number; away: number };
 export type FebTeamTotals = {
   id: string;
@@ -109,11 +111,16 @@ export type FebPlayer = {
 };
 export type FebMatchStats = {
   gameId: number;
+  matchStatus: FebMatchStatus;
   statusText: string;
+  period: string;
+  displayClock: string;
   starttime: string;
   venue: string;
   referees: string[];
   quarters: FebQuarter[];
+  homeScore: number;
+  awayScore: number;
   home: FebTeamTotals;
   away: FebTeamTotals;
   homePlayers: FebPlayer[];
@@ -215,6 +222,33 @@ function playerOf(p: any): FebPlayer {
   };
 }
 
+function statusFromHeader(header: any): FebMatchStatus {
+  const code = String(header?.status ?? "");
+  const text = String(header?.statusText ?? header?.time ?? "").toUpperCase();
+  if (code === "3" || /FINAL|FINISHED|END/i.test(text)) return "finished";
+  if (code === "2" || /IN_PROGRESS|LIVE|EN JUEGO|PROGRESS/i.test(text)) return "live";
+  if (/Q[1-4]|DESCANS|HT|OT/i.test(text)) return "live";
+  // running clock like 06:56 with a quarter often means live even if status text is odd
+  if (header?.quarter && num(header.quarter) >= 1 && text && text !== "FINAL") {
+    if (/^\d{1,2}:\d{2}$/.test(String(header.time ?? ""))) return "live";
+  }
+  return "scheduled";
+}
+
+function periodClock(header: any, matchStatus: FebMatchStatus): { period: string; displayClock: string } {
+  const q = num(header?.quarter);
+  const time = String(header?.time ?? "").trim();
+  const text = String(header?.statusText ?? "").trim();
+  if (matchStatus === "finished") return { period: "Final", displayClock: "Fin" };
+  if (matchStatus === "scheduled") return { period: "Previsto", displayClock: "" };
+  if (/DESCANS|HALF|HT/i.test(text) || /DESCANS|HALF|HT/i.test(time)) {
+    return { period: "Descanso", displayClock: "Descanso" };
+  }
+  const period = q >= 1 && q <= 4 ? `P${q}` : q > 4 ? `PR${q - 4}` : text || "En juego";
+  const displayClock = /^\d{1,2}:\d{2}$/.test(time) ? time : period;
+  return { period, displayClock };
+}
+
 export async function fetchFebMatchStats(gameId: number): Promise<FebMatchStats | null> {
   try {
     const [teamPayload, boxPayload] = await Promise.all([
@@ -223,6 +257,9 @@ export async function fetchFebMatchStats(gameId: number): Promise<FebMatchStats 
     ]);
     const header = teamPayload?.HEADER ?? boxPayload?.HEADER;
     if (!header) return null;
+
+    const matchStatus = statusFromHeader(header);
+    const { period, displayClock } = periodClock(header, matchStatus);
 
     const qRaw = header.QUARTERS?.QUARTER ?? [];
     const quarters: FebQuarter[] = (Array.isArray(qRaw) ? qRaw : []).map((q: any) => ({
@@ -233,14 +270,25 @@ export async function fetchFebMatchStats(gameId: number): Promise<FebMatchStats 
 
     const tsTeams = teamPayload?.TEAMSTATS?.TEAM ?? [];
     const boxTeams = boxPayload?.BOXSCORE?.TEAM ?? [];
+    const headerTeams = header.TEAM ?? [];
 
     const homeTotal =
       (boxTeams[0]?.TOTAL && teamTotals(boxTeams[0].TOTAL)) ||
-      (tsTeams[0] && teamTotals(tsTeams[0]));
+      (tsTeams[0] && teamTotals(tsTeams[0])) ||
+      (headerTeams[0] && teamTotals(headerTeams[0]));
     const awayTotal =
       (boxTeams[1]?.TOTAL && teamTotals(boxTeams[1].TOTAL)) ||
-      (tsTeams[1] && teamTotals(tsTeams[1]));
+      (tsTeams[1] && teamTotals(tsTeams[1])) ||
+      (headerTeams[1] && teamTotals(headerTeams[1]));
     if (!homeTotal || !awayTotal) return null;
+
+    // Prefer cumulative points from team stats; fall back to sum of quarters
+    let homeScore = homeTotal.pts;
+    let awayScore = awayTotal.pts;
+    if (!homeScore && !awayScore && quarters.length) {
+      homeScore = quarters.reduce((s, q) => s + q.home, 0);
+      awayScore = quarters.reduce((s, q) => s + q.away, 0);
+    }
 
     const homePlayers = (boxTeams[0]?.PLAYER ?? []).map(playerOf);
     const awayPlayers = (boxTeams[1]?.PLAYER ?? []).map(playerOf);
@@ -249,13 +297,18 @@ export async function fetchFebMatchStats(gameId: number): Promise<FebMatchStats 
 
     return {
       gameId,
+      matchStatus,
       statusText: String(header.statusText ?? header.time ?? ""),
+      period,
+      displayClock,
       starttime: String(header.starttime ?? ""),
       venue: String(header.field ?? header.place ?? ""),
       referees: refs,
       quarters,
-      home: homeTotal,
-      away: awayTotal,
+      homeScore,
+      awayScore,
+      home: { ...homeTotal, pts: homeScore },
+      away: { ...awayTotal, pts: awayScore },
       homePlayers,
       awayPlayers,
       source: "feb-livestats",

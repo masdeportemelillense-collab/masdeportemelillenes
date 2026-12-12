@@ -13,6 +13,7 @@ import { leagueById } from "@/data/leagues";
 import { matchById } from "@/data/matches";
 import { getTeam } from "@/data/teams";
 import { useFeed } from "@/lib/api/feed";
+import { useFebMatchStats } from "@/hooks/use-feb-match-stats";
 import { resolveMatch, useNow } from "@/lib/live";
 import { sportLabel } from "@/lib/sports";
 import type { MatchEvent, ResolvedMatch } from "@/lib/types";
@@ -29,8 +30,8 @@ function MatchPage() {
   const now = useNow();
   const feed = useFeed();
   const raw = matchById[id];
-  const match = feed.byId[id] ?? (raw ? resolveMatch(raw, now) : undefined);
-  if (!match) {
+  const base = feed.byId[id] ?? (raw ? resolveMatch(raw, now) : undefined);
+  if (!base) {
     if (!feed.fetchedAt) {
       return (
         <div className="rounded-xl bg-surface px-4 py-16 text-center text-sm text-muted shadow-[var(--shadow-border)]">
@@ -40,15 +41,34 @@ function MatchPage() {
     }
     throw notFound();
   }
+
+  const showFebStats =
+    base.sport === "baloncesto" &&
+    ((base.homeId && FEB_STATS_TEAMS.has(base.homeId)) ||
+      (base.awayId && FEB_STATS_TEAMS.has(base.awayId)));
+
+  const febQ = useFebMatchStats(base.id, showFebStats);
+  const feb = febQ.data;
+
+  const match: ResolvedMatch =
+    showFebStats && feb && feb.matchStatus !== "scheduled"
+      ? {
+          ...base,
+          status: feb.matchStatus,
+          homeScore: feb.homeScore,
+          awayScore: feb.awayScore,
+          period: feb.period,
+          displayClock: feb.displayClock,
+          minute: feb.matchStatus === "finished" ? 40 : base.minute,
+          source: "api",
+        }
+      : base;
+
   const league = leagueById[match.leagueId];
   const home = match.homeId ? getTeam(match.homeId) : undefined;
   const away = match.awayId ? getTeam(match.awayId) : undefined;
 
   const useElegant = match.status === "finished";
-  const showFebStats =
-    match.sport === "baloncesto" &&
-    ((match.homeId && FEB_STATS_TEAMS.has(match.homeId)) ||
-      (match.awayId && FEB_STATS_TEAMS.has(match.awayId)));
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -64,8 +84,8 @@ function MatchPage() {
           {match.status === "live" && (
             <p className="mb-4 inline-flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-live">
               <span className="pulse-live size-1.5 rounded-full bg-live" />
-              {match.source === "api" ? "Marcador oficial" : "En directo"} · {match.period} ·{" "}
-              {match.displayClock}
+              {showFebStats && feb ? "Marcador oficial FEB" : match.source === "api" ? "Marcador oficial" : "En directo"}{" "}
+              · {match.period} · {match.displayClock}
             </p>
           )}
           {match.status === "suspended" && (
@@ -111,8 +131,23 @@ function MatchPage() {
               ) : null}
             </div>
           )}
+          {showFebStats && feb?.quarters?.length ? (
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+              {feb.quarters.map((q) => (
+                <span
+                  key={q.n}
+                  className="inline-flex items-center rounded-md bg-white px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none text-live/90 shadow-sm ring-1 ring-black/10"
+                >
+                  P{q.n} {q.home}-{q.away}
+                </span>
+              ))}
+            </div>
+          ) : null}
           <p className="mt-6 text-xs text-subtle">{match.venue}</p>
-          {match.source === "api" && (
+          {showFebStats && feb && match.status !== "scheduled" && (
+            <p className="mt-2 text-[11px] uppercase tracking-wider text-accent">Actualización automática · LiveStats FEB</p>
+          )}
+          {!showFebStats && match.source === "api" && (
             <p className="mt-2 text-[11px] uppercase tracking-wider text-accent">Actualización automática · TheSportsDB</p>
           )}
         </section>

@@ -1,23 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
-import { getFebMatchStats } from "@/lib/api/feb-match-stats";
+import { useFebMatchStats } from "@/hooks/use-feb-match-stats";
 import type { FebMatchStats, FebPlayer, FebTeamTotals } from "@/lib/api/feb-livestats.server";
-import { cn } from "@/lib/utils";
-
-const POLL_MS = 30_000;
 
 export function FebMatchStatsPanel({ matchId }: { matchId: string }) {
-  const q = useQuery({
-    queryKey: ["feb-match-stats", matchId],
-    queryFn: () => getFebMatchStats({ data: { matchId } }),
-    staleTime: 15_000,
-    refetchInterval: (query) => {
-      const d = query.state.data;
-      if (!d) return POLL_MS;
-      const live = /LIVE|EN JUEGO|Q[1-4]|DESCANS/i.test(d.statusText);
-      return live ? 12_000 : 60_000;
-    },
-    retry: 1,
-  });
+  const q = useFebMatchStats(matchId);
 
   if (q.isLoading) {
     return (
@@ -30,7 +15,11 @@ export function FebMatchStatsPanel({ matchId }: { matchId: string }) {
   const data = q.data;
   if (!data) return null;
 
-  const hasPlayed = data.quarters.length > 0 || data.home.pts > 0 || data.away.pts > 0;
+  const hasPlayed =
+    data.matchStatus !== "scheduled" ||
+    data.quarters.length > 0 ||
+    data.homeScore > 0 ||
+    data.awayScore > 0;
 
   return (
     <section className="space-y-4">
@@ -77,7 +66,9 @@ function QuartersTable({ data }: { data: FebMatchStats }) {
                 {q.n === "1" || q.n === "2" || q.n === "3" || q.n === "4" ? `P${q.n}` : q.n}
               </th>
             ))}
-            <th className="px-3 py-2 text-center font-medium">Final</th>
+            <th className="px-3 py-2 text-center font-medium">
+              {data.matchStatus === "finished" ? "Final" : "Total"}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -88,7 +79,7 @@ function QuartersTable({ data }: { data: FebMatchStats }) {
                 {q.home}
               </td>
             ))}
-            <td className="px-3 py-2 text-center font-display text-lg tabular-nums">{data.home.pts}</td>
+            <td className="px-3 py-2 text-center font-display text-lg tabular-nums">{data.homeScore}</td>
           </tr>
           <tr>
             <td className="max-w-[10rem] truncate px-3 py-2 font-medium">{data.away.name}</td>
@@ -97,7 +88,7 @@ function QuartersTable({ data }: { data: FebMatchStats }) {
                 {q.away}
               </td>
             ))}
-            <td className="px-3 py-2 text-center font-display text-lg tabular-nums">{data.away.pts}</td>
+            <td className="px-3 py-2 text-center font-display text-lg tabular-nums">{data.awayScore}</td>
           </tr>
         </tbody>
       </table>
@@ -111,7 +102,7 @@ function Comparativa({ data }: { data: FebMatchStats }) {
   const h = data.home;
   const a = data.away;
   const rows: CompRow[] = [
-    { label: "Puntos", home: h.pts, away: a.pts, homeN: h.pts, awayN: a.pts },
+    { label: "Puntos", home: data.homeScore, away: data.awayScore, homeN: data.homeScore, awayN: data.awayScore },
     { label: "TC %", home: `${h.fgp}%`, away: `${a.fgp}%`, homeN: numPct(h.fgp), awayN: numPct(a.fgp) },
     { label: "T2", home: `${h.p2m}/${h.p2a} (${h.p2p}%)`, away: `${a.p2m}/${a.p2a} (${a.p2p}%)`, homeN: numPct(h.p2p), awayN: numPct(a.p2p) },
     { label: "T3", home: `${h.p3m}/${h.p3a} (${h.p3p}%)`, away: `${a.p3m}/${a.p3a} (${a.p3p}%)`, homeN: numPct(h.p3p), awayN: numPct(a.p3p) },
