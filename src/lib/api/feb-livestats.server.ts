@@ -54,6 +54,7 @@ export const FEB_GAME_BY_MATCH: Record<string, number> = {
   "sallef-j8": 2524512,
   "sallef-j9": 2524526,
   "sallef-j10": 2524531,
+  "sallef-j11": 2524542,
 };
 
 /** @deprecated use FEB_GAME_BY_MATCH */
@@ -372,7 +373,6 @@ export async function fetchFebLiveOverlays(
     return t >= now - WINDOW_BEFORE && t <= now + WINDOW_AFTER;
   });
 
-  // Cap concurrent calls
   const slice = active.slice(0, 8);
   await Promise.all(
     slice.map(async (c) => {
