@@ -1,5 +1,8 @@
 /** LiveStats FEB (intrafeb) — box score, team stats, quarters for Melilla basket teams. */
 
+import type { FebLiveOverlay } from "@/lib/api/types";
+import type { MatchStatus } from "@/lib/types";
+
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 const TOKEN_URL = "https://baloncestoenvivo.feb.es/";
@@ -228,7 +231,6 @@ function statusFromHeader(header: any): FebMatchStatus {
   if (code === "3" || /FINAL|FINISHED|END/i.test(text)) return "finished";
   if (code === "2" || /IN_PROGRESS|LIVE|EN JUEGO|PROGRESS/i.test(text)) return "live";
   if (/Q[1-4]|DESCANS|HT|OT/i.test(text)) return "live";
-  // running clock like 06:56 with a quarter often means live even if status text is odd
   if (header?.quarter && num(header.quarter) >= 1 && text && text !== "FINAL") {
     if (/^\d{1,2}:\d{2}$/.test(String(header.time ?? ""))) return "live";
   }
@@ -282,7 +284,6 @@ export async function fetchFebMatchStats(gameId: number): Promise<FebMatchStats 
       (headerTeams[1] && teamTotals(headerTeams[1]));
     if (!homeTotal || !awayTotal) return null;
 
-    // Prefer cumulative points from team stats; fall back to sum of quarters
     let homeScore = homeTotal.pts;
     let awayScore = awayTotal.pts;
     if (!homeScore && !awayScore && quarters.length) {
@@ -292,7 +293,6 @@ export async function fetchFebMatchStats(gameId: number): Promise<FebMatchStats 
 
     const homePlayers = (boxTeams[0]?.PLAYER ?? []).map(playerOf);
     const awayPlayers = (boxTeams[1]?.PLAYER ?? []).map(playerOf);
-
     const refs = [header.referee1, header.referee2, header.referee3].filter(Boolean).map(String);
 
     return {
@@ -317,6 +317,81 @@ export async function fetchFebMatchStats(gameId: number): Promise<FebMatchStats 
     console.error("[feb-livestats]", gameId, err);
     return null;
   }
+}
+
+/** Lightweight score-only fetch for feed overlays. */
+async function fetchFebScoreOnly(gameId: number): Promise<{
+  matchStatus: FebMatchStatus;
+  homeScore: number;
+  awayScore: number;
+  period: string;
+  displayClock: string;
+} | null> {
+  try {
+    const teamPayload = await livestats(`TeamStats/${gameId}`);
+    const header = teamPayload?.HEADER;
+    if (!header) return null;
+    const matchStatus = statusFromHeader(header);
+    if (matchStatus === "scheduled") return null;
+    const { period, displayClock } = periodClock(header, matchStatus);
+    const tsTeams = teamPayload?.TEAMSTATS?.TEAM ?? [];
+    const qRaw = header.QUARTERS?.QUARTER ?? [];
+    const quarters = (Array.isArray(qRaw) ? qRaw : []).map((q: any) => ({
+      home: num(q.scoreA),
+      away: num(q.scoreB),
+    }));
+    let homeScore = num(tsTeams[0]?.pts);
+    let awayScore = num(tsTeams[1]?.pts);
+    if (!homeScore && !awayScore && quarters.length) {
+      homeScore = quarters.reduce((s: number, q: { home: number }) => s + q.home, 0);
+      awayScore = quarters.reduce((s: number, q: { away: number }) => s + q.away, 0);
+    }
+    return { matchStatus, homeScore, awayScore, period, displayClock };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Pull live/finished scores for FEB-mapped matches whose kickoff is near now.
+ * Used so the home feed shows the real score, not 0-0 from the catalog clock.
+ */
+export async function fetchFebLiveOverlays(
+  candidates: Array<{ matchId: string; kickoff: string }>,
+  now = Date.now(),
+): Promise<Record<string, FebLiveOverlay>> {
+  const WINDOW_BEFORE = 4 * 60 * 60 * 1000;
+  const WINDOW_AFTER = 3 * 60 * 60 * 1000;
+  const out: Record<string, FebLiveOverlay> = {};
+
+  const active = candidates.filter((c) => {
+    const t = Date.parse(c.kickoff);
+    if (!Number.isFinite(t)) return false;
+    const gameId = FEB_GAME_BY_MATCH[c.matchId];
+    if (!gameId) return false;
+    return t >= now - WINDOW_BEFORE && t <= now + WINDOW_AFTER;
+  });
+
+  // Cap concurrent calls
+  const slice = active.slice(0, 8);
+  await Promise.all(
+    slice.map(async (c) => {
+      const gameId = FEB_GAME_BY_MATCH[c.matchId]!;
+      const score = await fetchFebScoreOnly(gameId);
+      if (!score) return;
+      const status = score.matchStatus as MatchStatus;
+      out[c.matchId] = {
+        matchId: c.matchId,
+        status,
+        homeScore: score.homeScore,
+        awayScore: score.awayScore,
+        period: score.period,
+        displayClock: score.displayClock,
+      };
+    }),
+  );
+
+  return out;
 }
 
 export function febGameIdForMatch(matchId: string): number | undefined {

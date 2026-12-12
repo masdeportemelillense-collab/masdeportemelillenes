@@ -23,17 +23,18 @@ export const getLiveSnapshot = createServerFn({ method: "GET" }).handler(
     const snap = await withTimeout(fetchLiveSnapshot(), 8000, EMPTY_SNAP);
 
     try {
-      const { listOverrides, upsertOverride, removeOverride } = await import("@/lib/admin/store.server");
+      const { listOverrides, upsertOverride } = await import("@/lib/admin/store.server");
       const { getCatalog } = await import("@/lib/catalog/store.server");
       const { listBadgeOverrides, listNameOverrides } = await import("@/lib/badges/store.server");
       const { scrapeLiveScore } = await import("@/lib/admin/live-scrape.server");
+      const { matchById } = await import("@/data/matches");
+      const { FEB_GAME_BY_MATCH, fetchFebLiveOverlays } = await import("./feb-livestats.server");
 
       const extras = await withTimeout(
         (async () => {
           const catalog = await getCatalog();
           let overrides = await listOverrides();
 
-          // Force clean the Rusadir match (dhj-41) if it has a bad score
           const rusadir = overrides.find((o) => o.matchId === "dhj-41");
           if (rusadir && ((rusadir.homeScore ?? 0) > 10 || (rusadir.awayScore ?? 0) > 10)) {
             await upsertOverride({
@@ -45,7 +46,6 @@ export const getLiveSnapshot = createServerFn({ method: "GET" }).handler(
             overrides = await listOverrides();
           }
 
-          // Poll liveUrl overrides
           const withUrl = overrides.filter((o) => o.liveUrl && o.status === "live").slice(0, 3);
           for (const ov of withUrl) {
             try {
@@ -64,21 +64,33 @@ export const getLiveSnapshot = createServerFn({ method: "GET" }).handler(
             }
           }
 
+          // FEB LiveStats scores for home feed (Soler, Melilla BSK, La Salle…)
+          const candidates = Object.keys(FEB_GAME_BY_MATCH)
+            .map((matchId) => {
+              const m = matchById[matchId];
+              return m ? { matchId, kickoff: m.kickoff } : null;
+            })
+            .filter((x): x is { matchId: string; kickoff: string } => Boolean(x));
+
+          const febLive = await withTimeout(fetchFebLiveOverlays(candidates), 6000, {});
+
           return {
             overrides: await listOverrides(),
             catalogTeams: catalog.teams,
             catalogMatches: catalog.matches,
             badgeOverrides: await listBadgeOverrides(),
             nameOverrides: await listNameOverrides(),
+            febLive,
           };
         })(),
-        12000,
+        14000,
         {
           overrides: [] as any[],
           catalogTeams: [] as any[],
           catalogMatches: [] as any[],
           badgeOverrides: [] as any[],
           nameOverrides: [] as any[],
+          febLive: {} as Record<string, any>,
         },
       );
 

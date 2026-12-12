@@ -32,6 +32,16 @@ export type ApiEvent = {
 export type BadgeOverride = { key: string; badgeUrl: string };
 export type NameOverride = { key: string; name: string };
 
+/** Live score overlay from FEB LiveStats keyed by our match id. */
+export type FebLiveOverlay = {
+  matchId: string;
+  status: MatchStatus;
+  homeScore: number;
+  awayScore: number;
+  period: string;
+  displayClock: string;
+};
+
 export type LiveSnapshot = {
   fetchedAt: number;
   ok: boolean;
@@ -43,4 +53,5 @@ export type LiveSnapshot = {
   catalogMatches?: CatalogMatch[];
   badgeOverrides?: BadgeOverride[];
   nameOverrides?: NameOverride[];
+  febLive?: Record<string, FebLiveOverlay>;
 };

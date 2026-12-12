@@ -172,6 +172,25 @@ function apiToResolved(ev: ApiEvent): ResolvedMatch {
   };
 }
 
+function applyFebLive(list: ResolvedMatch[], snapshot?: LiveSnapshot | null): ResolvedMatch[] {
+  const feb = snapshot?.febLive;
+  if (!feb || !Object.keys(feb).length) return list;
+  return list.map((m) => {
+    const hit = feb[m.id];
+    if (!hit || hit.status === "scheduled") return m;
+    return {
+      ...m,
+      status: hit.status,
+      homeScore: hit.homeScore,
+      awayScore: hit.awayScore,
+      period: hit.period,
+      displayClock: hit.displayClock,
+      minute: hit.status === "finished" ? 40 : m.minute,
+      source: "api",
+    };
+  });
+}
+
 export function buildResolvedFeed(now: number, snapshot?: LiveSnapshot | null): ResolvedMatch[] {
   const api = snapshot?.events ?? [];
   const used = new Set<string>();
@@ -212,7 +231,9 @@ export function buildResolvedFeed(now: number, snapshot?: LiveSnapshot | null): 
       ...(awayName ? { awayName, awayShort: shortOf(awayName) } : {}),
     };
   });
-  return applyAdminOverrides(stamped, snapshot?.overrides);
+
+  const withFeb = applyFebLive(stamped, snapshot);
+  return applyAdminOverrides(withFeb, snapshot?.overrides);
 }
 
 export function liveOf(list: ResolvedMatch[]): ResolvedMatch[] {
