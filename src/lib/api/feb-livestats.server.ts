@@ -320,6 +320,13 @@ export async function fetchFebMatchStats(gameId: number): Promise<FebMatchStats 
   }
 }
 
+async function withGameTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  return Promise.race([
+    p.catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), ms)),
+  ]);
+}
+
 /** Lightweight score-only fetch for feed overlays. */
 async function fetchFebScoreOnly(gameId: number): Promise<{
   matchStatus: FebMatchStatus;
@@ -355,34 +362,42 @@ async function fetchFebScoreOnly(gameId: number): Promise<{
 
 /**
  * Pull live/finished scores for FEB-mapped matches whose kickoff is near now.
- * Used so the home feed shows the real score, not 0-0 from the catalog clock.
+ * Prioritises games already started; each game has its own timeout so one lag does not drop the rest.
  */
 export async function fetchFebLiveOverlays(
   candidates: Array<{ matchId: string; kickoff: string }>,
   now = Date.now(),
 ): Promise<Record<string, FebLiveOverlay>> {
-  const WINDOW_BEFORE = 4 * 60 * 60 * 1000;
-  const WINDOW_AFTER = 3 * 60 * 60 * 1000;
+  const WINDOW_BEFORE = 5 * 60 * 60 * 1000;
+  const WINDOW_AFTER = 2 * 60 * 60 * 1000;
   const out: Record<string, FebLiveOverlay> = {};
 
-  const active = candidates.filter((c) => {
-    const t = Date.parse(c.kickoff);
-    if (!Number.isFinite(t)) return false;
-    const gameId = FEB_GAME_BY_MATCH[c.matchId];
-    if (!gameId) return false;
-    return t >= now - WINDOW_BEFORE && t <= now + WINDOW_AFTER;
-  });
+  const active = candidates
+    .filter((c) => {
+      const t = Date.parse(c.kickoff);
+      if (!Number.isFinite(t)) return false;
+      if (!FEB_GAME_BY_MATCH[c.matchId]) return false;
+      return t >= now - WINDOW_BEFORE && t <= now + WINDOW_AFTER;
+    })
+    .sort((a, b) => {
+      // Prefer matches that should already be underway
+      const da = Date.parse(a.kickoff) - now;
+      const db = Date.parse(b.kickoff) - now;
+      const aLive = da <= 0 ? 0 : 1;
+      const bLive = db <= 0 ? 0 : 1;
+      if (aLive !== bLive) return aLive - bLive;
+      return Math.abs(da) - Math.abs(db);
+    });
 
-  const slice = active.slice(0, 8);
+  const slice = active.slice(0, 10);
   await Promise.all(
     slice.map(async (c) => {
       const gameId = FEB_GAME_BY_MATCH[c.matchId]!;
-      const score = await fetchFebScoreOnly(gameId);
+      const score = await withGameTimeout(fetchFebScoreOnly(gameId), 4500);
       if (!score) return;
-      const status = score.matchStatus as MatchStatus;
       out[c.matchId] = {
         matchId: c.matchId,
-        status,
+        status: score.matchStatus as MatchStatus,
         homeScore: score.homeScore,
         awayScore: score.awayScore,
         period: score.period,

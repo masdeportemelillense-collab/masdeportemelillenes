@@ -64,7 +64,6 @@ export const getLiveSnapshot = createServerFn({ method: "GET" }).handler(
             }
           }
 
-          // FEB LiveStats scores for home feed (Soler, Melilla BSK, La Salle…)
           const candidates = Object.keys(FEB_GAME_BY_MATCH)
             .map((matchId) => {
               const m = matchById[matchId];
@@ -72,7 +71,8 @@ export const getLiveSnapshot = createServerFn({ method: "GET" }).handler(
             })
             .filter((x): x is { matchId: string; kickoff: string } => Boolean(x));
 
-          const febLive = await withTimeout(fetchFebLiveOverlays(candidates), 6000, {});
+          // Prefer returning partial FEB scores over empty on slow network
+          const febLive = await withTimeout(fetchFebLiveOverlays(candidates), 10000, {});
 
           return {
             overrides: await listOverrides(),
@@ -83,7 +83,7 @@ export const getLiveSnapshot = createServerFn({ method: "GET" }).handler(
             febLive,
           };
         })(),
-        14000,
+        16000,
         {
           overrides: [] as any[],
           catalogTeams: [] as any[],

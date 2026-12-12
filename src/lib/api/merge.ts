@@ -172,6 +172,7 @@ function apiToResolved(ev: ApiEvent): ResolvedMatch {
   };
 }
 
+/** Official FEB scores win over catalog clock and admin score freezes while live/finished. */
 function applyFebLive(list: ResolvedMatch[], snapshot?: LiveSnapshot | null): ResolvedMatch[] {
   const feb = snapshot?.febLive;
   if (!feb || !Object.keys(feb).length) return list;
@@ -185,7 +186,7 @@ function applyFebLive(list: ResolvedMatch[], snapshot?: LiveSnapshot | null): Re
       awayScore: hit.awayScore,
       period: hit.period,
       displayClock: hit.displayClock,
-      minute: hit.status === "finished" ? 40 : m.minute,
+      minute: hit.status === "finished" ? 40 : Math.max(m.minute, 1),
       source: "api",
     };
   });
@@ -232,8 +233,9 @@ export function buildResolvedFeed(now: number, snapshot?: LiveSnapshot | null): 
     };
   });
 
-  const withFeb = applyFebLive(stamped, snapshot);
-  return applyAdminOverrides(withFeb, snapshot?.overrides);
+  // Admin first (badges, names, manual volleyball, etc.), then official FEB score on top.
+  const withAdmin = applyAdminOverrides(stamped, snapshot?.overrides);
+  return applyFebLive(withAdmin, snapshot);
 }
 
 export function liveOf(list: ResolvedMatch[]): ResolvedMatch[] {
