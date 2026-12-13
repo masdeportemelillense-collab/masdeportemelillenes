@@ -361,16 +361,23 @@ async function fetchFebScoreOnly(gameId: number): Promise<{
 }
 
 /**
- * Pull live/finished scores for FEB-mapped matches whose kickoff is near now.
- * Prioritises games already started; each game has its own timeout so one lag does not drop the rest.
+ * Sync FEB scores for the feed:
+ * - always load persisted finals (so scores never vanish after the live window)
+ * - refresh live / recent kickoffs from LiveStats
+ * - when a game is FINAL, persist it
  */
 export async function fetchFebLiveOverlays(
   candidates: Array<{ matchId: string; kickoff: string }>,
   now = Date.now(),
 ): Promise<Record<string, FebLiveOverlay>> {
-  const WINDOW_BEFORE = 5 * 60 * 60 * 1000;
-  const WINDOW_AFTER = 2 * 60 * 60 * 1000;
-  const out: Record<string, FebLiveOverlay> = {};
+  const { getFebResultsMap, upsertFebResults } = await import("./feb-results.server");
+
+  const persisted = await getFebResultsMap();
+  const out: Record<string, FebLiveOverlay> = { ...persisted };
+
+  // Live window + several days after tip-off to capture FINAL and re-persist
+  const WINDOW_BEFORE = 10 * 24 * 60 * 60 * 1000; // 10 days
+  const WINDOW_AFTER = 3 * 60 * 60 * 1000;
 
   const active = candidates
     .filter((c) => {
@@ -380,22 +387,35 @@ export async function fetchFebLiveOverlays(
       return t >= now - WINDOW_BEFORE && t <= now + WINDOW_AFTER;
     })
     .sort((a, b) => {
-      // Prefer matches that should already be underway
       const da = Date.parse(a.kickoff) - now;
       const db = Date.parse(b.kickoff) - now;
-      const aLive = da <= 0 ? 0 : 1;
-      const bLive = db <= 0 ? 0 : 1;
-      if (aLive !== bLive) return aLive - bLive;
+      const aPri = da <= 0 ? 0 : 1;
+      const bPri = db <= 0 ? 0 : 1;
+      if (aPri !== bPri) return aPri - bPri;
       return Math.abs(da) - Math.abs(db);
     });
 
-  const slice = active.slice(0, 10);
+  // Prefer games without a finished persisted score, and live-window games first
+  const needFetch = active.filter((c) => {
+    const prev = persisted[c.matchId];
+    if (prev?.status === "finished") return false; // already locked in
+    return true;
+  });
+
+  // Always re-check up to 4 most recent tip-offs even if persisted, in case of corrections
+  const recent = active.slice(0, 4);
+  const toFetch = [...new Map([...needFetch, ...recent].map((c) => [c.matchId, c])).values()].slice(
+    0,
+    12,
+  );
+
+  const fresh: FebLiveOverlay[] = [];
   await Promise.all(
-    slice.map(async (c) => {
+    toFetch.map(async (c) => {
       const gameId = FEB_GAME_BY_MATCH[c.matchId]!;
       const score = await withGameTimeout(fetchFebScoreOnly(gameId), 4500);
       if (!score) return;
-      out[c.matchId] = {
+      const row: FebLiveOverlay = {
         matchId: c.matchId,
         status: score.matchStatus as MatchStatus,
         homeScore: score.homeScore,
@@ -403,10 +423,42 @@ export async function fetchFebLiveOverlays(
         period: score.period,
         displayClock: score.displayClock,
       };
+      out[c.matchId] = row;
+      fresh.push(row);
     }),
   );
 
+  // Persist anything live or finished so home/calendar keep the score after the window
+  if (fresh.length) {
+    try {
+      await upsertFebResults(fresh);
+    } catch (err) {
+      console.error("[feb-results] persist", err);
+    }
+  }
+
   return out;
+}
+
+/** One-shot backfill of known finished games (e.g. after deploy). */
+export async function backfillFebFinals(matchIds: string[]): Promise<void> {
+  const { upsertFebResults } = await import("./feb-results.server");
+  const rows: FebLiveOverlay[] = [];
+  for (const matchId of matchIds) {
+    const gameId = FEB_GAME_BY_MATCH[matchId];
+    if (!gameId) continue;
+    const score = await withGameTimeout(fetchFebScoreOnly(gameId), 6000);
+    if (!score || score.matchStatus !== "finished") continue;
+    rows.push({
+      matchId,
+      status: "finished",
+      homeScore: score.homeScore,
+      awayScore: score.awayScore,
+      period: "Final",
+      displayClock: "Fin",
+    });
+  }
+  if (rows.length) await upsertFebResults(rows);
 }
 
 export function febGameIdForMatch(matchId: string): number | undefined {

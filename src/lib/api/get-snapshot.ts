@@ -28,7 +28,10 @@ export const getLiveSnapshot = createServerFn({ method: "GET" }).handler(
       const { listBadgeOverrides, listNameOverrides } = await import("@/lib/badges/store.server");
       const { scrapeLiveScore } = await import("@/lib/admin/live-scrape.server");
       const { matchById } = await import("@/data/matches");
-      const { FEB_GAME_BY_MATCH, fetchFebLiveOverlays } = await import("./feb-livestats.server");
+      const { FEB_GAME_BY_MATCH, fetchFebLiveOverlays, backfillFebFinals } = await import(
+        "./feb-livestats.server"
+      );
+      const { getFebResultsMap } = await import("./feb-results.server");
 
       const extras = await withTimeout(
         (async () => {
@@ -64,6 +67,19 @@ export const getLiveSnapshot = createServerFn({ method: "GET" }).handler(
             }
           }
 
+          // Backfill yesterday's finals if missing from store (Soler / La Salle / etc.)
+          try {
+            const stored = await getFebResultsMap();
+            const missing = ["soler-j11", "sallef-j11", "melb-j11"].filter(
+              (id) => stored[id]?.status !== "finished",
+            );
+            if (missing.length) {
+              await withTimeout(backfillFebFinals(missing), 8000, undefined);
+            }
+          } catch {
+            // ignore backfill errors
+          }
+
           const candidates = Object.keys(FEB_GAME_BY_MATCH)
             .map((matchId) => {
               const m = matchById[matchId];
@@ -71,8 +87,7 @@ export const getLiveSnapshot = createServerFn({ method: "GET" }).handler(
             })
             .filter((x): x is { matchId: string; kickoff: string } => Boolean(x));
 
-          // Prefer returning partial FEB scores over empty on slow network
-          const febLive = await withTimeout(fetchFebLiveOverlays(candidates), 10000, {});
+          const febLive = await withTimeout(fetchFebLiveOverlays(candidates), 12000, {});
 
           return {
             overrides: await listOverrides(),
@@ -83,7 +98,7 @@ export const getLiveSnapshot = createServerFn({ method: "GET" }).handler(
             febLive,
           };
         })(),
-        16000,
+        18000,
         {
           overrides: [] as any[],
           catalogTeams: [] as any[],
