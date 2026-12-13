@@ -13,7 +13,7 @@ const rows: Spec[] = [
   {id:"soler-j8", league:"tercera-feb", sport:"baloncesto", at:"2026-11-21T17:30:00+01:00", venue:PEZ, jornada:8, home:"enrique-soler", away:"Hospital Ochoa CB Marbella|MAR", duration:40},
   {id:"soler-j9", league:"tercera-feb", sport:"baloncesto", at:"2026-11-28T18:30:00+01:00", venue:"Dehesas Reunidas Peñarroya", jornada:9, home:"Dehesas Reunidas Climanavas Agrometal Peñarroya|PEÑ", away:"enrique-soler", duration:40},
   {id:"soler-j10", league:"tercera-feb", sport:"baloncesto", at:"2026-12-05T19:30:00+01:00", venue:PEZ, jornada:10, home:"enrique-soler", away:"CB Novaschool Rincón de la Victoria|NOV", duration:40},
-  {id:"soler-j11", league:"tercera-feb", sport:"baloncesto", at:"2026-12-12T19:30:00+01:00", venue:"CB La Zubia", jornada:11, home:"CB La Zubia|ZUB", away:"enrique-soler", duration:40},
+  {id:"soler-j11", league:"tercera-feb", sport:"baloncesto", at:"2026-12-12T19:30:00+01:00", venue:"CB La Zubia", jornada:11, home:"CB La Zubia|ZUB", away:"enrique-soler", duration:40, events:[[40,"A","punto","Final","*64-72"]]},
   {id:"soler-j12", league:"tercera-feb", sport:"baloncesto", at:"2026-12-19T17:30:00+01:00", venue:PEZ, jornada:12, home:"enrique-soler", away:"Colegio El Pinar|PIN", duration:40},
   {id:"soler-j13", league:"tercera-feb", sport:"baloncesto", at:"2027-01-10T12:00:00+01:00", venue:"Molina Olea CB Costa Motril", jornada:13, home:"Molina Olea CB Costa Motril|MOT", away:"enrique-soler", duration:40},
   {id:"soler-j15", league:"tercera-feb", sport:"baloncesto", at:"2027-01-24T12:00:00+01:00", venue:"La Cartonera Lucentina", jornada:15, home:"La Cartonera Lucentina Coto Lucena|LUC", away:"enrique-soler", duration:40},

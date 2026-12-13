@@ -52,7 +52,7 @@ const rows: Spec[] = [
   {id:"sallef-j8", league:"lf-challenge", sport:"baloncesto", at:"2026-11-28T18:00:00+01:00", venue:"Pabellón Ciutat de Castelló", jornada:8, home:"Fustecma NBF Castelló|CAS", away:"la-salle-fem"},
   {id:"sallef-j9", league:"lf-challenge", sport:"baloncesto", at:"2026-12-05T18:30:00+01:00", venue:"Guillermo García Pezzi", jornada:9, home:"la-salle-fem", away:"Alter Enersun Al-Qázeres Extremadura|AQZ"},
   {id:"sallef-j10", league:"lf-challenge", sport:"baloncesto", at:"2026-12-08T18:00:00+01:00", venue:"Polideportivo Municipal Azpeitia", jornada:10, home:"Domusa Teknik ISB|ISB", away:"la-salle-fem"},
-  {id:"sallef-j11", league:"lf-challenge", sport:"baloncesto", at:"2026-12-12T18:30:00+01:00", venue:"Guillermo García Pezzi", jornada:11, home:"la-salle-fem", away:"SPAR Gran Canaria|GCA"},
+  {id:"sallef-j11", league:"lf-challenge", sport:"baloncesto", at:"2026-12-12T18:30:00+01:00", venue:"Guillermo García Pezzi", jornada:11, home:"la-salle-fem", away:"SPAR Gran Canaria|GCA", duration:40, events:[[40,"H","punto","Final","*67-60"]]},
 ];
 
 export const basketAMatches: Match[] = rows.map(m);
