@@ -22,7 +22,7 @@ export const FEB_GAME_BY_MATCH: Record<string, number> = {
   "melb-j9": 2536177,
   "melb-j10": 2536179,
   "melb-j11": 2536190,
-  "melb-j12": 2536203,
+  "melb-j12": 2536194, // CB Algeciras – Melilla (19-12-2026)
   "melb-j13": 2536209,
   "melb-j14": 2536224,
   "melb-j15": 2536239,
@@ -284,6 +284,10 @@ export async function fetchFebMatchStats(gameId: number): Promise<FebMatchStats 
       (tsTeams[1] && teamTotals(tsTeams[1])) ||
       (headerTeams[1] && teamTotals(headerTeams[1]));
     if (!homeTotal || !awayTotal) return null;
+
+    // Prefer team name labels from header when totals lack name
+    if (headerTeams[0]?.name && !homeTotal.name) homeTotal.name = String(headerTeams[0].name);
+    if (headerTeams[1]?.name && !awayTotal.name) awayTotal.name = String(headerTeams[1].name);
 
     let homeScore = homeTotal.pts;
     let awayScore = awayTotal.pts;
