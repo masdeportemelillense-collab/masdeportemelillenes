@@ -55,6 +55,7 @@ export const FEB_GAME_BY_MATCH: Record<string, number> = {
   "sallef-j9": 2524526,
   "sallef-j10": 2524531,
   "sallef-j11": 2524542,
+  "sallef-j12": 2524550, // La Salle – La Laguna Toyota Adareva (19-12-2026 20:00)
 };
 
 /** @deprecated use FEB_GAME_BY_MATCH */
@@ -285,7 +286,6 @@ export async function fetchFebMatchStats(gameId: number): Promise<FebMatchStats 
       (headerTeams[1] && teamTotals(headerTeams[1]));
     if (!homeTotal || !awayTotal) return null;
 
-    // Prefer team name labels from header when totals lack name
     if (headerTeams[0]?.name && !homeTotal.name) homeTotal.name = String(headerTeams[0].name);
     if (headerTeams[1]?.name && !awayTotal.name) awayTotal.name = String(headerTeams[1].name);
 
@@ -379,8 +379,7 @@ export async function fetchFebLiveOverlays(
   const persisted = await getFebResultsMap();
   const out: Record<string, FebLiveOverlay> = { ...persisted };
 
-  // Live window + several days after tip-off to capture FINAL and re-persist
-  const WINDOW_BEFORE = 10 * 24 * 60 * 60 * 1000; // 10 days
+  const WINDOW_BEFORE = 10 * 24 * 60 * 60 * 1000;
   const WINDOW_AFTER = 3 * 60 * 60 * 1000;
 
   const active = candidates
@@ -399,14 +398,12 @@ export async function fetchFebLiveOverlays(
       return Math.abs(da) - Math.abs(db);
     });
 
-  // Prefer games without a finished persisted score, and live-window games first
   const needFetch = active.filter((c) => {
     const prev = persisted[c.matchId];
-    if (prev?.status === "finished") return false; // already locked in
+    if (prev?.status === "finished") return false;
     return true;
   });
 
-  // Always re-check up to 4 most recent tip-offs even if persisted, in case of corrections
   const recent = active.slice(0, 4);
   const toFetch = [...new Map([...needFetch, ...recent].map((c) => [c.matchId, c])).values()].slice(
     0,
@@ -432,7 +429,6 @@ export async function fetchFebLiveOverlays(
     }),
   );
 
-  // Persist anything live or finished so home/calendar keep the score after the window
   if (fresh.length) {
     try {
       await upsertFebResults(fresh);
@@ -444,7 +440,6 @@ export async function fetchFebLiveOverlays(
   return out;
 }
 
-/** One-shot backfill of known finished games (e.g. after deploy). */
 export async function backfillFebFinals(matchIds: string[]): Promise<void> {
   const { upsertFebResults } = await import("./feb-results.server");
   const rows: FebLiveOverlay[] = [];

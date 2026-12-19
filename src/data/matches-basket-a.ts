@@ -21,7 +21,7 @@ const rows: Spec[] = [
   {id:"melb-j9", league:"segunda-feb", sport:"baloncesto", at:"2026-11-28T18:00:00+01:00", venue:"Javier Imbroda Ortiz", jornada:9, home:"melilla-baloncesto", away:"CB Getafe|GET"},
   {id:"melb-j10", league:"segunda-feb", sport:"baloncesto", at:"2026-12-05T18:00:00+01:00", venue:"Pabellón La Granadilla", jornada:10, home:"BC Badajoz|BDJ", away:"melilla-baloncesto"},
   {id:"melb-j11", league:"segunda-feb", sport:"baloncesto", at:"2026-12-12T18:00:00+01:00", venue:"Javier Imbroda Ortiz", jornada:11, home:"melilla-baloncesto", away:"Cáceres Patrimonio de la Humanidad|CAC"},
-  {id:"melb-j12", league:"segunda-feb", sport:"baloncesto", at:"2026-12-19T18:00:00+01:00", venue:"Pabellón Dr. Juan Carlos Mateo", jornada:12, home:"CB Algeciras|ALG", away:"melilla-baloncesto"},
+  {id:"melb-j12", league:"segunda-feb", sport:"baloncesto", at:"2026-12-19T19:30:00+01:00", venue:"Pabellón Dr. Juan Carlos Mateo", jornada:12, home:"CB Algeciras|ALG", away:"melilla-baloncesto"},
   {id:"melb-j13", league:"segunda-feb", sport:"baloncesto", at:"2027-01-03T18:00:00+01:00", venue:"Javier Imbroda Ortiz", jornada:13, home:"melilla-baloncesto", away:"Jaén Paraíso Interior FS|JAE"},
   {id:"melb-j14", league:"segunda-feb", sport:"baloncesto", at:"2027-01-09T18:00:00+01:00", venue:"Javier Imbroda Ortiz", jornada:14, home:"melilla-baloncesto", away:"UEMC Baloncesto Valladolid|VLL"},
   {id:"melb-j15", league:"segunda-feb", sport:"baloncesto", at:"2027-01-16T18:00:00+01:00", venue:"Pabellón Lydia Valentín", jornada:15, home:"Clínica Ponferrada SDP|PON", away:"melilla-baloncesto"},
@@ -53,6 +53,7 @@ const rows: Spec[] = [
   {id:"sallef-j9", league:"lf-challenge", sport:"baloncesto", at:"2026-12-05T18:30:00+01:00", venue:"Guillermo García Pezzi", jornada:9, home:"la-salle-fem", away:"Alter Enersun Al-Qázeres Extremadura|AQZ"},
   {id:"sallef-j10", league:"lf-challenge", sport:"baloncesto", at:"2026-12-08T18:00:00+01:00", venue:"Polideportivo Municipal Azpeitia", jornada:10, home:"Domusa Teknik ISB|ISB", away:"la-salle-fem"},
   {id:"sallef-j11", league:"lf-challenge", sport:"baloncesto", at:"2026-12-12T18:30:00+01:00", venue:"Guillermo García Pezzi", jornada:11, home:"la-salle-fem", away:"SPAR Gran Canaria|GCA", duration:40, events:[[40,"H","punto","Final","*67-60"]]},
+  {id:"sallef-j12", league:"lf-challenge", sport:"baloncesto", at:"2026-12-19T20:00:00+01:00", venue:"Guillermo García Pezzi", jornada:12, home:"la-salle-fem", away:"La Laguna Toyota Adareva|ADA", duration:40},
 ];
 
 export const basketAMatches: Match[] = rows.map(m);
