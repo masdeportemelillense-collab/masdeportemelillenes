@@ -150,19 +150,27 @@ async function getToken(): Promise<string> {
   return token;
 }
 
-async function livestats(path: string): Promise<any> {
-  const token = await getToken();
-  const res = await fetch(`${API}/${path}`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/json",
-      Origin: "https://baloncestoenvivo.feb.es",
-      Referer: "https://baloncestoenvivo.feb.es/",
-      "user-agent": UA,
-    },
-  });
-  if (!res.ok) throw new Error(`livestats ${path} ${res.status}`);
-  return res.json();
+async function livestats(path: string): Promise<any | null> {
+  try {
+    const token = await getToken();
+    const res = await fetch(`${API}/${path}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+        Origin: "https://baloncestoenvivo.feb.es",
+        Referer: "https://baloncestoenvivo.feb.es/",
+        "user-agent": UA,
+      },
+    });
+    if (!res.ok) {
+      console.warn("[livestats]", path, res.status);
+      return null;
+    }
+    return await res.json();
+  } catch (err) {
+    console.warn("[livestats]", path, err);
+    return null;
+  }
 }
 
 function num(v: unknown): number {
@@ -259,6 +267,7 @@ export async function fetchFebMatchStats(gameId: number): Promise<FebMatchStats 
       livestats(`TeamStats/${gameId}`),
       livestats(`BoxScore/${gameId}`),
     ]);
+    if (!teamPayload && !boxPayload) return null;
     const header = teamPayload?.HEADER ?? boxPayload?.HEADER;
     if (!header) return null;
 
@@ -331,7 +340,6 @@ async function withGameTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> 
   ]);
 }
 
-/** Lightweight score-only fetch for feed overlays. */
 async function fetchFebScoreOnly(gameId: number): Promise<{
   matchStatus: FebMatchStatus;
   homeScore: number;
@@ -364,12 +372,6 @@ async function fetchFebScoreOnly(gameId: number): Promise<{
   }
 }
 
-/**
- * Sync FEB scores for the feed:
- * - always load persisted finals (so scores never vanish after the live window)
- * - refresh live / recent kickoffs from LiveStats
- * - when a game is FINAL, persist it
- */
 export async function fetchFebLiveOverlays(
   candidates: Array<{ matchId: string; kickoff: string }>,
   now = Date.now(),

@@ -4,7 +4,7 @@ import type { FebMatchStats, FebPlayer, FebTeamTotals } from "@/lib/api/feb-live
 export function FebMatchStatsPanel({ matchId }: { matchId: string }) {
   const q = useFebMatchStats(matchId);
 
-  if (q.isLoading) {
+  if (q.isLoading || q.isFetching) {
     return (
       <section className="rounded-xl bg-surface px-4 py-8 text-center text-sm text-muted shadow-[var(--shadow-border)]">
         Cargando estadísticas oficiales FEB…
@@ -13,7 +13,20 @@ export function FebMatchStatsPanel({ matchId }: { matchId: string }) {
   }
 
   const data = q.data;
-  if (!data) return null;
+  if (!data) {
+    return (
+      <section className="rounded-xl bg-surface px-4 py-6 text-center text-sm text-muted shadow-[var(--shadow-border)]">
+        No se han podido cargar las estadísticas FEB de este partido.
+        <button
+          type="button"
+          className="mt-2 block w-full text-xs font-medium uppercase tracking-wider text-accent"
+          onClick={() => q.refetch()}
+        >
+          Reintentar
+        </button>
+      </section>
+    );
+  }
 
   const hasPlayed =
     data.matchStatus !== "scheduled" ||
